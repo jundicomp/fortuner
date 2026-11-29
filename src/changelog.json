@@ -8,6 +8,7 @@
       "Sumber 'Kertas toko' memotong stok bahan otomatis dan tercatat sebagai kerugian bahan (akun 5140 di laba rugi & buku besar). Sumber 'Kertas konsumen (KS)' hanya dicatat, tidak memotong stok.",
       "Kesalahan produksi yang terkait nota ikut terekam di Kartu Konsumen pada tab baru 'Cetak bermasalah' (histori kualitas layanan per konsumen).",
       "Laporan baru (owner): Laporan › Kesalahan Cetak — lembar terbuang, kerugian bahan, rekap per penyebab & per operator, dan rincian tiap kejadian.",
+      "Hak akses baru tersendiri 'Kesalahan cetak (reject)' di grup Operasional — bisa diatur terpisah dari 'Mesin & Operator' (operator dapat otomatis).",
       "Sheet database baru: print_rejects. Jalankan setup() sekali setelah deploy agar sheet-nya dibuat."
     ]
   },

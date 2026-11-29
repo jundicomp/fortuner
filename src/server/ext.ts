@@ -714,7 +714,7 @@ export function makeExt(h: Helpers) {
     'reject.meta': {
       auth: true,
       fn: (c: ExtCtx) => {
-        need(c, 'mesin', 'lihat');
+        need(c, 'mesin.reject', 'lihat');
         const mats = c.s.all('materials').filter((m) => bool(m.aktif));
         return {
           machines: c.s.all('machines').filter((m) => bool(m.aktif)).map((m) => ({ id: str(m.id), nama: str(m.nama) })),
@@ -728,7 +728,7 @@ export function makeExt(h: Helpers) {
     'reject.findOrder': {
       auth: true,
       fn: (c: ExtCtx, p: any) => {
-        need(c, 'mesin', 'lihat');
+        need(c, 'mesin.reject', 'lihat');
         const q = str(p.q).toLowerCase().trim();
         if (q.length < 2) return { orders: [] };
         const cust = byId(c.s.all('customers'));
@@ -752,7 +752,7 @@ export function makeExt(h: Helpers) {
     'reject.create': {
       auth: true,
       fn: (c: ExtCtx, p: any) => {
-        need(c, 'mesin', 'tambah');
+        need(c, 'mesin.reject', 'tambah');
         const jenis = str(p.jenis) === 'operator' ? 'operator' : 'produksi';
         const tanggal = isYmd(str(p.tanggal)) ? str(p.tanggal) : today(c);
         if (tanggal > today(c)) fail('VALIDATION', 'Tanggal melebihi hari ini.');
@@ -791,7 +791,7 @@ export function makeExt(h: Helpers) {
     'reject.list': {
       auth: true,
       fn: (c: ExtCtx, p: any) => {
-        need(c, 'mesin', 'lihat');
+        need(c, 'mesin.reject', 'lihat');
         const from = isYmd(str(p.from)) ? str(p.from) : '0000-00-00';
         const to = isYmd(str(p.to)) ? str(p.to) : '9999-99-99';
         const mesinF = str(p.mesin_id); const opF = str(p.operator_id); const custF = str(p.customer_id);

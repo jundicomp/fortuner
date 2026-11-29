@@ -18,6 +18,7 @@ export const MODULES: { key: string; label: string; group: string }[] = [
   { key: 'pembatalan.owner', label: 'Setujui pembatalan besar & pencairan deposit', group: 'Keuangan' },
   { key: 'deposit', label: 'Deposit konsumen (tambah = top-up)', group: 'Keuangan' },
   { key: 'mesin', label: 'Mesin & Operator', group: 'Operasional' },
+  { key: 'mesin.reject', label: 'Kesalahan cetak (reject)', group: 'Operasional' },
   { key: 'stok', label: 'Stok bahan & opname', group: 'Operasional' },
   { key: 'pembelian', label: 'Pembelian bahan', group: 'Operasional' },
   { key: 'master.produk', label: 'Produk & Harga', group: 'Master Data' },
@@ -69,7 +70,7 @@ export function defaultPermissions(role: Role): PermissionMap {
       break;
     case 'operator':
       set(['dashboard', 'order'], view);
-      set(['produksi', 'mesin'], { lihat: true, tambah: true, ubah: true });
+      set(['produksi', 'mesin', 'mesin.reject'], { lihat: true, tambah: true, ubah: true });
       set(['stok'], { lihat: true, tambah: true });
       break;
     case 'keuangan':
