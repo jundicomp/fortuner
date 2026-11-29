@@ -1,6 +1,6 @@
 import {
   ScrollText, LayoutDashboard, ShoppingCart, FilePlus2, ClipboardList, Factory, HandCoins, Receipt, Truck, Wallet, Gauge, Package, Users, Store, Cog,
-  CreditCard, BarChart3, Boxes, ShoppingBag, TrendingUp, BookOpen, Percent, UserCog, ShieldCheck, MonitorSmartphone, SlidersHorizontal, History, ArrowLeftRight, Landmark, Database, Settings, Printer, Info, ReceiptText, LineChart, CalendarDays, WalletCards, Ban, Wrench, Upload, type LucideIcon,
+  CreditCard, BarChart3, Boxes, ShoppingBag, TrendingUp, BookOpen, Percent, UserCog, ShieldCheck, MonitorSmartphone, SlidersHorizontal, History, ArrowLeftRight, Landmark, Database, Settings, Printer, Info, ReceiptText, LineChart, CalendarDays, WalletCards, Ban, Wrench, Upload, AlertTriangle, FileWarning, type LucideIcon,
 } from 'lucide-react';
 
 /** `desktop` = hanya muncul di aplikasi desktop (Tauri). */
@@ -40,6 +40,7 @@ export const MENU: MenuGroup[] = [
     icon: Gauge,
     items: [
       { path: '/mesin', label: 'Mesin & Operator', icon: Gauge, perm: 'mesin', desc: 'Counter harian per mesin, reject, dan selisih klik dengan FO.' },
+      { path: '/mesin/reject', label: 'Kesalahan Cetak', icon: AlertTriangle, perm: 'mesin', desc: 'Operator mencatat cetakan bermasalah (reject): salah print, rusak, mesin trouble, batal. Kertas toko memotong stok.' },
       { path: '/stok', label: 'Stok Bahan', icon: Boxes, perm: 'stok', desc: 'Stok bahan baku, kartu stok, stok opname, dan daftar belanja.' },
       { path: '/pembelian', label: 'Pembelian Bahan', icon: ShoppingBag, perm: 'pembelian', desc: 'Form pembelian bahan; menambah stok dan mencatat pengeluaran/hutang.' },
     ],
@@ -66,6 +67,7 @@ export const MENU: MenuGroup[] = [
       { path: '/laporan/laba-rugi', label: 'Laba Rugi', icon: TrendingUp, perm: 'laporan.laba', desc: 'Pendapatan, komponen HPP, beban, dan laba bersih.' },
       { path: '/laporan/buku-besar', label: 'Buku Besar', icon: BookOpen, perm: 'laporan.laba', desc: 'Neraca saldo, buku besar per akun, dan jurnal.' },
       { path: '/laporan/margin', label: 'Margin Produk', icon: Percent, perm: 'laporan.laba', desc: 'HPP per produk dibanding harga jual.' },
+      { path: '/laporan/reject', label: 'Kesalahan Cetak', icon: FileWarning, perm: 'mesin', owner: true, desc: 'Rekap reject cetak: lembar terbuang, kerugian bahan (kertas toko), per penyebab & operator.' },
     ],
   },
   {

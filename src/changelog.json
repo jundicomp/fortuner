@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.3.18",
+    "tanggal": "2026-11-29",
+    "catatan": [
+      "Fitur baru: Catatan Kesalahan Cetak (reject) oleh operator — menu Operasional › Kesalahan Cetak.",
+      "Operator mencatat cetakan bermasalah: pilih jenis (kesalahan produksi terkait nota, atau kelalaian operator tanpa nota), penyebab (hasil rusak, kelebihan cetak, salah setting, mesin rusak, salah input FO, batal, trouble/maintenance), jumlah lembar, jenis kertas, dan sumber kertas.",
+      "Sumber 'Kertas toko' memotong stok bahan otomatis dan tercatat sebagai kerugian bahan (akun 5140 di laba rugi & buku besar). Sumber 'Kertas konsumen (KS)' hanya dicatat, tidak memotong stok.",
+      "Kesalahan produksi yang terkait nota ikut terekam di Kartu Konsumen pada tab baru 'Cetak bermasalah' (histori kualitas layanan per konsumen).",
+      "Laporan baru (owner): Laporan › Kesalahan Cetak — lembar terbuang, kerugian bahan, rekap per penyebab & per operator, dan rincian tiap kejadian.",
+      "Sheet database baru: print_rejects. Jalankan setup() sekali setelah deploy agar sheet-nya dibuat."
+    ]
+  },
+  {
     "version": "1.3.17",
     "tanggal": "2026-11-06",
     "catatan": [

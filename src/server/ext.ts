@@ -57,6 +57,7 @@ export const BASE_ACCOUNTS: Account[] = [
   { kode: '5110', nama: 'HPP biaya klik mesin', tipe: 'hpp' },
   { kode: '5120', nama: 'Bahan di luar stok', tipe: 'hpp' },
   { kode: '5130', nama: 'Selisih persediaan (opname)', tipe: 'hpp' },
+  { kode: '5140', nama: 'Kertas terbuang (reject cetak)', tipe: 'hpp' },
   { kode: '5190', nama: 'Kerugian order batal', tipe: 'hpp' },
   { kode: '6900', nama: 'Beban kas kecil', tipe: 'beban' },
   { kode: '6910', nama: 'Selisih kas', tipe: 'beban' },
@@ -70,6 +71,11 @@ export const KAS_OWNER = 'Kas owner';
 const laciName = (nama: string) => nama.replace(/\s*\(.*?\)\s*/g, ' ').trim() || nama;
 /** Alasan penyesuaian rekonsiliasi → akun lawan. */
 export const RECON_REASONS: Record<string, string> = { 'Biaya admin bank': '6920', 'Bunga / bagi hasil': '4900', 'Selisih kas': '6910' };
+/** Penyebab kesalahan cetak (reject). */
+export const PENYEBAB_REJECT: Record<string, string> = {
+  hasil_rusak: 'Hasil cetak rusak', kelebihan: 'Kelebihan cetak', salah_setting: 'Salah setting (operator)',
+  mesin_rusak: 'Mesin rusak', salah_fo: 'Salah input FO', batal: 'Batal order', maintenance: 'Trouble / maintenance / kalibrasi', lain: 'Lain-lain',
+};
 
 export function makeExt(h: Helpers) {
   const { fail, str, bool, newId, iso, addDays, isYmd, settingsMap, need, stamp, log, checkPassword } = h;
@@ -82,6 +88,16 @@ export function makeExt(h: Helpers) {
   const nextMonth = (ym: string) => { let y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) + 1; if (m > 12) { m = 1; y++; } return `${y}-${String(m).padStart(2, '0')}`; };
   const byId = (rows: Row[]) => Object.fromEntries(rows.map((r) => [str(r.id), r])) as Record<string, Row>;
   const userNames = (c: ExtCtx) => Object.fromEntries(c.s.all('users').map((u) => [str(u.id), str(u.nama)])) as Record<string, string>;
+  /** Tampilan satu baris reject (dengan nama-nama dari map). Harga disembunyikan dari operator/CS. */
+  const rejView = (c: ExtCtx, r: Row, M: { mach: Record<string, Row>; mat: Record<string, Row>; cust: Record<string, Row>; users: Record<string, Row>; orders: Record<string, Row> }) => ({
+    id: str(r.id), tanggal: str(r.tanggal), jenis: str(r.jenis),
+    mesin_id: str(r.mesin_id), mesin: str(M.mach[str(r.mesin_id)]?.nama), operator_id: str(r.operator_id), operator: str(M.users[str(r.operator_id)]?.nama),
+    order_id: str(r.order_id), nomor: str(M.orders[str(r.order_id)]?.nomor), customer_id: str(r.customer_id), customer_nama: str(M.cust[str(r.customer_id)]?.nama),
+    penyebab: str(r.penyebab), penyebab_label: PENYEBAB_REJECT[str(r.penyebab)] || str(r.penyebab),
+    material_id: str(r.material_id), kertas: str(M.mat[str(r.material_id)]?.nama), jumlah: num(r.jumlah), sumber: str(r.sumber),
+    kerugian: seeCost(c) ? num(r.kerugian) : null, keterangan: str(r.keterangan), created_at: str(r.created_at),
+  });
+  const rejMaps = (c: ExtCtx) => ({ mach: byId(c.s.all('machines')), mat: byId(c.s.all('materials')), cust: byId(c.s.all('customers')), users: byId(c.s.all('users')), orders: byId(c.s.all('orders')) });
   interface KasAkun { id: string; nama: string; jenis: string; saldo: number; user_id?: string; plafon?: number }
   const fmt = (n: number) => Math.round(n).toLocaleString('id-ID');
   /** Saldo kas kecil (akun 1110) per hari ini. */
@@ -377,6 +393,7 @@ export function makeExt(h: Helpers) {
       const v = Math.abs(num(m.nilai));
       const nm = str(mats[str(m.material_id)]?.nama);
       if (m.jenis === 'pakai') add(str(m.tanggal), str(m.keterangan).split(' ')[0], 'stok', `Pemakaian ${nm}`, [{ akun: '5100', d: v, k: 0 }, { akun: '1300', d: 0, k: v }]);
+      else if (m.jenis === 'reject') add(str(m.tanggal), 'REJECT', 'stok', `Kertas terbuang ${nm}`, [{ akun: '5140', d: v, k: 0 }, { akun: '1300', d: 0, k: v }]);
       else if (m.jenis === 'opname') add(str(m.tanggal), 'OPNAME', 'stok', `Selisih opname ${nm}`, num(m.qty) < 0 ? [{ akun: '5130', d: v, k: 0 }, { akun: '1300', d: 0, k: v }] : [{ akun: '1300', d: v, k: 0 }, { akun: '5130', d: 0, k: v }]);
       else if (m.jenis === 'awal') add(str(m.tanggal), 'STOK AWAL', 'stok', `Stok awal ${nm}`, [{ akun: '1300', d: v, k: 0 }, { akun: '3100', d: 0, k: v }]);
     });
@@ -483,6 +500,7 @@ export function makeExt(h: Helpers) {
       { kode: '5110', nama: 'Biaya klik mesin', nilai: val('5110') },
       { kode: '5120', nama: 'Bahan di luar stok', nilai: val('5120') },
       { kode: '5130', nama: 'Selisih persediaan (opname)', nilai: val('5130') },
+      { kode: '5140', nama: 'Kertas terbuang (reject cetak)', nilai: val('5140') },
       { kode: '5190', nama: 'Kerugian order batal (bahan & klik terbuang)', nilai: val('5190') },
     ];
     const totalHpp = hpp.reduce((s, x) => s + x.nilai, 0);
@@ -690,6 +708,119 @@ export function makeExt(h: Helpers) {
           log(c, 'hapus_pembelian', 'purchases', str(pr.id), `Hapus pembelian ${str(pr.nota)} ${num(pr.total).toLocaleString('id-ID')}`, str(p.alasan));
           return { ok: true };
         });
+      },
+    },
+    // ---------------- Catatan kesalahan cetak operator (reject) ----------------
+    'reject.meta': {
+      auth: true,
+      fn: (c: ExtCtx) => {
+        need(c, 'mesin', 'lihat');
+        const mats = c.s.all('materials').filter((m) => bool(m.aktif));
+        return {
+          machines: c.s.all('machines').filter((m) => bool(m.aktif)).map((m) => ({ id: str(m.id), nama: str(m.nama) })),
+          materials: mats.map((m) => ({ id: str(m.id), nama: str(m.nama), satuan: str(m.satuan), stok: num(m.stok), harga: seeCost(c) ? num(m.harga_rata) : null })),
+          penyebab: Object.entries(PENYEBAB_REJECT).map(([key, label]) => ({ key, label })),
+          lihat_harga: seeCost(c),
+        };
+      },
+    },
+    // cari nota untuk kesalahan produksi (by nomor / nama konsumen)
+    'reject.findOrder': {
+      auth: true,
+      fn: (c: ExtCtx, p: any) => {
+        need(c, 'mesin', 'lihat');
+        const q = str(p.q).toLowerCase().trim();
+        if (q.length < 2) return { orders: [] };
+        const cust = byId(c.s.all('customers'));
+        const matched = c.s.all('orders').filter((o) => !bool(o.batal)).filter((o) => {
+          const cu = cust[str(o.customer_id)];
+          return str(o.nomor).toLowerCase().includes(q) || str(cu?.nama).toLowerCase().includes(q) || str(cu?.percetakan).toLowerCase().includes(q);
+        }).sort((a, b) => str(b.tanggal).localeCompare(str(a.tanggal))).slice(0, 20);
+        return {
+          orders: matched.map((o) => {
+            const cu = cust[str(o.customer_id)];
+            const its = c.s.all('order_items').filter((i) => i.order_id === o.id);
+            return {
+              id: str(o.id), nomor: str(o.nomor), tanggal: str(o.tanggal), customer_id: str(o.customer_id), customer_nama: str(cu?.nama),
+              tipe: str(cu?.tipe) === 'reseller' ? 'reseller' : 'enduser', ringkas: `${str(its[0]?.nama_produk)}${its.length > 1 ? ` +${its.length - 1}` : ''}`,
+              items: its.map((i) => ({ id: str(i.id), nama: str(i.nama_produk), product_id: str(i.product_id) })),
+            };
+          }),
+        };
+      },
+    },
+    'reject.create': {
+      auth: true,
+      fn: (c: ExtCtx, p: any) => {
+        need(c, 'mesin', 'tambah');
+        const jenis = str(p.jenis) === 'operator' ? 'operator' : 'produksi';
+        const tanggal = isYmd(str(p.tanggal)) ? str(p.tanggal) : today(c);
+        if (tanggal > today(c)) fail('VALIDATION', 'Tanggal melebihi hari ini.');
+        const jumlah = Math.round(num(p.jumlah));
+        if (!(jumlah >= 1 && jumlah <= 1000000)) fail('VALIDATION', 'Jumlah lembar harus 1–1.000.000.');
+        const penyebab = PENYEBAB_REJECT[str(p.penyebab)] ? str(p.penyebab) : 'lain';
+        const sumber = str(p.sumber) === 'konsumen' ? 'konsumen' : 'toko';
+        const mesin = c.s.all('machines').find((m) => m.id === str(p.mesin_id)) || fail('VALIDATION', 'Mesin wajib dipilih.');
+        let order: Row | null = null; let orderItem: Row | null = null; let customerId = '';
+        if (jenis === 'produksi') {
+          order = c.s.all('orders').find((o) => o.id === str(p.order_id)) || fail('VALIDATION', 'Nota/konsumen wajib dipilih untuk kesalahan produksi.');
+          customerId = str(order.customer_id);
+          if (str(p.order_item_id)) orderItem = c.s.all('order_items').find((i) => i.id === str(p.order_item_id) && i.order_id === (order as Row).id) || null;
+        }
+        return c.s.withLock(() => {
+          const id = newId(c.env, 'rej');
+          let materialId = ''; let hargaRata = 0; let kerugian = 0; let moveId = '';
+          if (sumber === 'toko') {
+            const mat = c.s.all('materials').find((m) => m.id === str(p.material_id)) || fail('VALIDATION', 'Jenis kertas (toko) wajib dipilih — lembarnya akan memotong stok.');
+            materialId = str(mat.id); hargaRata = num(mat.harga_rata);
+            const ket = `Reject ${PENYEBAB_REJECT[penyebab]}${order ? ` · ${str(order.nomor)}` : ''}`;
+            const mv = move(c, mat, -jumlah, 'reject', hargaRata, tanggal, 'print_rejects', id, ket);
+            moveId = str(mv.id); kerugian = Math.round(jumlah * hargaRata);
+          } else {
+            materialId = str(p.material_id); // kertas konsumen (KS): catat jenis kertasnya, tidak potong stok
+          }
+          const row = c.s.insert('print_rejects', {
+            id, tanggal, mesin_id: str(mesin.id), operator_id: str(c.user?.id), jenis, order_id: order ? str(order.id) : '', order_item_id: orderItem ? str(orderItem.id) : '',
+            customer_id: customerId, penyebab, material_id: materialId, jumlah, sumber, harga_rata: hargaRata, kerugian, keterangan: str(p.keterangan).slice(0, 200), stock_move_id: moveId, ...stamp(c, true),
+          });
+          log(c, 'reject', 'print_rejects', id, `Reject ${jumlah} lbr · ${PENYEBAB_REJECT[penyebab]}${order ? ` · ${str(order.nomor)}` : ''} · ${sumber === 'toko' ? 'kertas toko (potong stok)' : 'kertas konsumen'}`);
+          return rejView(c, row, rejMaps(c));
+        });
+      },
+    },
+    'reject.list': {
+      auth: true,
+      fn: (c: ExtCtx, p: any) => {
+        need(c, 'mesin', 'lihat');
+        const from = isYmd(str(p.from)) ? str(p.from) : '0000-00-00';
+        const to = isYmd(str(p.to)) ? str(p.to) : '9999-99-99';
+        const mesinF = str(p.mesin_id); const opF = str(p.operator_id); const custF = str(p.customer_id);
+        let rows = c.s.all('print_rejects').filter((r) => str(r.tanggal) >= from && str(r.tanggal) <= to);
+        if (mesinF) rows = rows.filter((r) => str(r.mesin_id) === mesinF);
+        if (opF) rows = rows.filter((r) => str(r.operator_id) === opF);
+        if (custF) rows = rows.filter((r) => str(r.customer_id) === custF);
+        rows = rows.sort((a, b) => str(b.tanggal).localeCompare(str(a.tanggal)) || str(b.created_at).localeCompare(str(a.created_at)));
+        const byCause: Record<string, number> = {}; const byOp: Record<string, { kejadian: number; lembar: number; kerugian: number }> = {};
+        let lbrToko = 0; let lbrKons = 0; let rugi = 0;
+        rows.forEach((r) => {
+          const j = num(r.jumlah);
+          if (str(r.sumber) === 'toko') { lbrToko += j; rugi += num(r.kerugian); } else lbrKons += j;
+          byCause[str(r.penyebab)] = (byCause[str(r.penyebab)] || 0) + j;
+          const o = str(r.operator_id); (byOp[o] ||= { kejadian: 0, lembar: 0, kerugian: 0 }); byOp[o].kejadian++; byOp[o].lembar += j; byOp[o].kerugian += num(r.kerugian);
+        });
+        const M = rejMaps(c);
+        return {
+          rows: rows.slice(0, 500).map((r) => rejView(c, r, M)),
+          total: rows.length,
+          stats: {
+            lembar_toko: lbrToko, lembar_konsumen: lbrKons, kerugian: seeCost(c) ? rugi : null, kejadian: rows.length,
+            penyebab: Object.entries(byCause).map(([key, lembar]) => ({ key, label: PENYEBAB_REJECT[key] || key, lembar })).sort((a, b) => b.lembar - a.lembar),
+            operator: Object.entries(byOp).map(([k, v]) => ({ nama: str(M.users[k]?.nama) || '-', kejadian: v.kejadian, lembar: v.lembar, kerugian: seeCost(c) ? v.kerugian : null })).sort((a, b) => b.lembar - a.lembar),
+          },
+          lihat_harga: seeCost(c),
+          machines: c.s.all('machines').map((m) => ({ id: str(m.id), nama: str(m.nama) })),
+          operators: c.s.all('users').filter((x) => ['operator', 'owner', 'superadmin', 'admin'].includes(str(x.role))).map((x) => ({ id: str(x.id), nama: str(x.nama) })),
+        };
       },
     },
     'margin.list': {

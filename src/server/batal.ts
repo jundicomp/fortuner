@@ -43,6 +43,10 @@ export function makeBatal(d: Deps) {
   const today = (c: Ctx) => c.env.today();
   const byId = (rows: Row[]) => Object.fromEntries(rows.map((r) => [str(r.id), r])) as Record<string, Row>;
   const users = (c: Ctx) => Object.fromEntries(c.s.all('users').map((u) => [str(u.id), str(u.nama)])) as Record<string, string>;
+  const REJECT_LABEL: Record<string, string> = {
+    hasil_rusak: 'Hasil cetak rusak', kelebihan: 'Kelebihan cetak', salah_setting: 'Salah setting (operator)',
+    mesin_rusak: 'Mesin rusak', salah_fo: 'Salah input FO', batal: 'Batal order', maintenance: 'Trouble / maintenance / kalibrasi', lain: 'Lain-lain',
+  };
   const me = (c: Ctx) => str(c.user?.id);
   const tunai = (c: Ctx) => c.s.all('payment_methods').find((m) => m.jenis === 'tunai');
 
@@ -575,6 +579,15 @@ export function makeBatal(d: Deps) {
         const dm = moves(c, cid).sort((a, b) => str(a.created_at).localeCompare(str(b.created_at)));
         const itemsBy: Record<string, Row[]> = {};
         items.forEach((i) => { (itemsBy[str(i.order_id)] ||= []).push(i); });
+        // kesalahan cetak (reject) milik konsumen ini
+        const matNames = Object.fromEntries(c.s.all('materials').map((m) => [str(m.id), str(m.nama)])) as Record<string, string>;
+        const machNames = Object.fromEntries(c.s.all('machines').map((m) => [str(m.id), str(m.nama)])) as Record<string, string>;
+        const ordNomor = Object.fromEntries(c.s.all('orders').map((o) => [str(o.id), str(o.nomor)])) as Record<string, string>;
+        const rejects = c.s.all('print_rejects').filter((r) => r.customer_id === cid).sort((a, b) => str(b.tanggal).localeCompare(str(a.tanggal)) || str(b.created_at).localeCompare(str(a.created_at))).map((r) => ({
+          id: str(r.id), tanggal: str(r.tanggal), order_id: str(r.order_id), nomor: str(ordNomor[str(r.order_id)]), penyebab: REJECT_LABEL[str(r.penyebab)] || str(r.penyebab),
+          jumlah: num(r.jumlah), sumber: str(r.sumber), kertas: str(matNames[str(r.material_id)]), mesin: str(machNames[str(r.mesin_id)]), operator: u[str(r.operator_id)] || '', keterangan: str(r.keterangan),
+        }));
+        const reject_lembar = rejects.reduce((a, x) => a + x.jumlah, 0);
         const timeline: { waktu: string; jenis: string; judul: string; detail: string }[] = [];
         pays.slice().sort((a, b) => str(b.created_at).localeCompare(str(a.created_at))).slice(0, 8).forEach((x) => timeline.push({ waktu: str(x.created_at), jenis: 'bayar', judul: `Pembayaran Rp ${fmt(num(x.nominal))}`, detail: `${u[str(x.kasir_id)] || ''} · ${x.method_id === DEPOSIT ? 'deposit' : str(meths[str(x.method_id)]?.nama)} · ${str(orders.find((o) => o.id === x.order_id)?.nomor)}` }));
         cns.forEach((x) => timeline.push({ waktu: str(x.diputus_at || x.created_at), jenis: 'batal', judul: `Pembatalan ${x.status === 'disetujui' ? 'disetujui' : x.status === 'ditolak' ? 'ditolak' : 'diajukan'}`, detail: `${str(x.nomor)} · ${u[str(x.diputus_oleh || x.created_by)] || ''}` }));
@@ -590,6 +603,7 @@ export function makeBatal(d: Deps) {
             piutang: open.reduce((a, o) => a + num(o.sisa), 0), piutang_nota: open.length, piutang_tertua: open.length ? Math.max(...open.map(umur)) : 0,
             deposit: saldoOf(c, cid), deposit_bebas: saldoBebas(c, cid),
             batal_dokumen: cnOk.length, batal_nilai: cnOk.reduce((a, x) => a + num(x.nilai_batal), 0), batal_menunggu: cns.filter((x) => x.status === 'menunggu').length,
+            reject_lembar,
           },
           status, aging, tahun: year, bulan,
           produk: Object.values(prod).sort((a, b) => b.nilai - a.nilai).slice(0, 5),
@@ -602,6 +616,7 @@ export function makeBatal(d: Deps) {
           payments: pays.sort((a, b) => str(b.created_at).localeCompare(str(a.created_at))).slice(0, 300).map((x) => ({ id: x.id, tanggal: x.tanggal, nominal: num(x.nominal), metode: x.method_id === DEPOSIT ? 'Deposit' : str(meths[str(x.method_id)]?.nama), kasir: u[str(x.kasir_id)] || '', nota: str(orders.find((o) => o.id === x.order_id)?.nomor) })),
           deposit: dm.map((m) => ({ ...m, oleh: u[str(m.created_by)] || '' })),
           pembatalan: cns.sort((a, b) => str(b.created_at).localeCompare(str(a.created_at))).map((x) => cnView(c, x)),
+          rejects,
           timeline: timeline.slice(0, 14),
         };
       },

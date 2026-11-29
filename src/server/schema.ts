@@ -59,6 +59,11 @@ export const SCHEMA: Record<string, TableSchema> = {
   machine_counters: {
     id: 's', tanggal: 's', mesin_id: 's', counter_awal: 'n', counter_akhir: 'n', reject_trouble: 'n', reject_operator: 'n', reject_fo: 'n', batal: 'n', keterangan: 's', ...audit,
   },
+  // Catatan kesalahan cetak oleh operator (reject). sumber: 'toko' = kertas toko (potong stok) | 'konsumen' = kertas konsumen/KS (hanya dicatat).
+  print_rejects: {
+    id: 's', tanggal: 's', mesin_id: 's', operator_id: 's', jenis: 's', order_id: 's', order_item_id: 's', customer_id: 's',
+    penyebab: 's', material_id: 's', jumlah: 'n', sumber: 's', harga_rata: 'n', kerugian: 'n', keterangan: 's', stock_move_id: 's', ...audit,
+  },
   petty_cash: { id: 's', tanggal: 's', item: 's', masuk: 'n', keluar: 'n', keterangan: 's', deleted: 'b', perlu_cek: 'b', cek_status: 's', cek_oleh: 's', cek_at: 's', cek_catatan: 's', ...audit },
   cash_deposits: { id: 's', tanggal: 's', kasir_id: 's', method_id: 's', sistem: 'n', aktual: 'n', selisih: 'n', keterangan: 's', ...audit },
 

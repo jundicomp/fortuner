@@ -17,7 +17,7 @@ import type { Customer } from '@/types';
 export interface Profile {
   customer: Customer & { created_at?: string }; cs_terbanyak: string; pelanggan_sejak: string;
   kpi: { belanja: number; nota: number; rata_nota: number; peringkat: number | null; jumlah_konsumen: number; terakhir: string; hari_sejak: number | null; interval: number | null;
-    piutang: number; piutang_nota: number; piutang_tertua: number; deposit: number; deposit_bebas: number; batal_dokumen: number; batal_nilai: number; batal_menunggu: number };
+    piutang: number; piutang_nota: number; piutang_tertua: number; deposit: number; deposit_bebas: number; batal_dokumen: number; batal_nilai: number; batal_menunggu: number; reject_lembar: number };
   status: Record<string, number>; aging: { a: number; an: number; b: number; bn: number; c: number; cn: number }; tahun: string; bulan: { cash: number; piutang: number; batal: number }[];
   produk: { nama: string; nilai: number; qty: number }[];
   kebiasaan: { hari: string[]; jam: string; lama_bayar: number | null; cara: Record<string, number> };
@@ -25,6 +25,7 @@ export interface Profile {
   payments: { id: string; tanggal: string; nominal: number; metode: string; kasir: string; nota: string }[];
   deposit: DepMove[];
   pembatalan: { id: string; nomor: string; status: string; tanggal: string; order_nomor: string; nilai_item: number; nilai_batal: number; alasan: string; diajukan_nama: string }[];
+  rejects: { id: string; tanggal: string; order_id: string; nomor: string; penyebab: string; jumlah: number; sumber: string; kertas: string; mesin: string; operator: string; keterangan: string }[];
   timeline: { waktu: string; jenis: string; judul: string; detail: string }[];
 }
 const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -37,7 +38,7 @@ export function CustomerCard({ id, onClose, onEdit }: { id: string; onClose: () 
   const { can, user } = useAuth();
   const settings = useSettings();
   const q = useQuery({ queryKey: ['customer-profile', id], queryFn: () => api<Profile>('customer.profile', { customer_id: id }) });
-  const [tab, setTab] = useState<'order' | 'piutang' | 'deposit' | 'batal' | 'bayar'>('order');
+  const [tab, setTab] = useState<'order' | 'piutang' | 'deposit' | 'batal' | 'bayar' | 'reject'>('order');
   const [order, setOrder] = useState('');
   const [cn, setCn] = useState('');
   const [topup, setTopup] = useState(false);
@@ -138,7 +139,7 @@ export function CustomerCard({ id, onClose, onEdit }: { id: string; onClose: () 
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.75fr_1fr]">
             <section className="card min-w-0">
               <div className="flex flex-wrap gap-1.5 border-b border-line p-3">
-                {([['order', 'Riwayat order', p.orders.length], ['piutang', 'Piutang', piutangList.length], ['deposit', 'Deposit', p.deposit.length], ['batal', 'Pembatalan', p.pembatalan.length], ['bayar', 'Pembayaran', p.payments.length]] as const).map(([k, l, n]) => (
+                {([['order', 'Riwayat order', p.orders.length], ['piutang', 'Piutang', piutangList.length], ['deposit', 'Deposit', p.deposit.length], ['batal', 'Pembatalan', p.pembatalan.length], ['bayar', 'Pembayaran', p.payments.length], ['reject', 'Cetak bermasalah', p.rejects.length]] as const).map(([k, l, n]) => (
                   <button key={k} id={`cc-tab-${k}`} className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${tab === k ? 'border-brand bg-brand text-white' : 'border-line text-muted'}`} onClick={() => setTab(k)}>{l} <span className="opacity-75">{n}</span></button>
                 ))}
               </div>
@@ -176,6 +177,23 @@ export function CustomerCard({ id, onClose, onEdit }: { id: string; onClose: () 
                     <thead><tr><th className="px-3 py-2 text-left">Tanggal</th><th className="px-3 py-2 text-left">Nota</th><th className="px-3 py-2 text-left">Metode</th><th className="px-3 py-2 text-left">Kasir</th><th className="px-3 py-2 text-right">Nominal</th></tr></thead>
                     <tbody>{p.payments.map((x) => <tr key={x.id} className="border-t border-line"><td className="num px-3 py-2">{tgl(x.tanggal)}</td><td className="px-3 py-2 font-mono text-xs">{x.nota}</td><td className="px-3 py-2">{x.metode}</td><td className="px-3 py-2">{x.kasir}</td><td className="num px-3 py-2 text-right font-semibold">{nf(x.nominal)}</td></tr>)}</tbody>
                   </table>
+                )}
+                {tab === 'reject' && (
+                  <div className="p-3">
+                    <p className="mb-3 text-xs text-muted">Cetakan rusak/ulang pada order konsumen ini — terekam otomatis dari catatan operator. Total <b className="text-bad">{nf(p.kpi.reject_lembar)} lembar</b>.</p>
+                    <div className="flex flex-col gap-2.5">
+                      {p.rejects.map((r) => (
+                        <div key={r.id} className={`rounded-xl border border-line p-3 ${r.order_id ? 'cursor-pointer hover:bg-sunk' : ''}`} onClick={() => r.order_id && setOrder(r.order_id)}>
+                          <div className="flex items-center gap-2 text-[13px]"><b className="font-mono text-xs">{r.nomor || '(tanpa nota)'}</b><span className="text-muted">· {tgl(r.tanggal)} · operator {r.operator}</span></div>
+                          <div className="mt-2 flex items-center gap-3 rounded-lg bg-bad/5 px-3 py-2">
+                            <span className="rounded-md bg-bad/10 px-2 py-0.5 text-xs font-bold text-bad">{nf(r.jumlah)} lbr</span>
+                            <div className="min-w-0 flex-1"><b className="text-[13px] text-bad">{r.penyebab}</b><div className="truncate text-xs text-muted">{r.keterangan || r.mesin} · {r.sumber === 'toko' ? `${r.kertas || 'kertas toko'} (toko)` : 'kertas konsumen (KS)'}</div></div>
+                          </div>
+                        </div>
+                      ))}
+                      {!p.rejects.length && <p className="py-4 text-center text-xs text-muted">Belum ada catatan cetak bermasalah.</p>}
+                    </div>
+                  </div>
                 )}
               </div>
             </section>

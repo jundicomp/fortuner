@@ -21,6 +21,8 @@ import { OrderPage } from '@/pages/order/OrderPage';
 import { PiutangPage } from '@/pages/piutang/PiutangPage';
 import { ProduksiPage } from '@/pages/produksi/ProduksiPage';
 import { MesinPage } from '@/pages/mesin/MesinPage';
+import { RejectPage } from '@/pages/mesin/RejectPage';
+import { RejectReportPage } from '@/pages/mesin/RejectReportPage';
 import { KasPage } from '@/pages/kas/KasPage';
 import { PengeluaranPage } from '@/pages/keuangan/PengeluaranPage';
 import { HutangPage } from '@/pages/keuangan/HutangPage';
@@ -53,6 +55,8 @@ const PAGES: Record<string, () => ReactElement | null> = {
   '/piutang': PiutangPage,
   '/produksi': ProduksiPage,
   '/mesin': MesinPage,
+  '/mesin/reject': RejectPage,
+  '/laporan/reject': RejectReportPage,
   '/kas': KasPage,
   '/pengeluaran': PengeluaranPage,
   '/hutang': HutangPage,
