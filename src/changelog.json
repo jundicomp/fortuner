@@ -10,7 +10,8 @@
       "Default hak akses Front Office (CS) dirapikan: bisa tandai diambil (Order Ubah) & pantau produksi, tanpa akses kasir. Menandai produksi selesai tetap wewenang operator.",
       "Halaman Hak Akses dirapikan: tiap modul hanya menampilkan kolom CRUD yang benar-benar berlaku (mis. Order tanpa Tambah, master tanpa Hapus); izin 'boleh/tidak' ditandai khusus.",
       "Produksi: kartu infografis bisa diklik untuk menyorot kolom Kanban yang sesuai (Antrian/Proses/Selesai/Diambil). Laci Diambil dipindah ke atas kolom kerja. Angka jumlah di tiap kolom & laci kini badge merah-putih ala notifikasi.",
-      "Halaman Order: tambah kolom nomor urut (#), kolom Tanggal kini menampilkan jam input FO (dari waktu asli nota dibuat), header kolom bisa diurut naik/turun, dan strip infografis di atas tabel (Jumlah nota, Nilai order, Terbayar, Piutang+jumlah nota belum lunas, Siap diambil) yang membaca seluruh data pada periode filter."
+      "Halaman Order: tambah kolom nomor urut (#), kolom Tanggal kini menampilkan jam input FO (dari waktu asli nota dibuat), header kolom bisa diurut naik/turun, dan strip infografis di atas tabel (Jumlah nota, Nilai order, Terbayar, Piutang+jumlah nota belum lunas, Siap diambil) yang membaca seluruh data pada periode filter.",
+      "Menu baru: Pusat Bantuan (di bawah Pengaturan) — panduan seluruh fitur yang bisa dicari per kata kunci dengan highlight, tiap kartu punya tombol loncat ke menunya. Isi otomatis tersaring sesuai hak akses tiap peran; owner & admin melihat semua."
     ]
   },
   {

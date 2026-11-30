@@ -1,6 +1,6 @@
 import {
   ScrollText, LayoutDashboard, ShoppingCart, FilePlus2, ClipboardList, Factory, HandCoins, Receipt, Truck, Wallet, Gauge, Package, Users, Store, Cog,
-  CreditCard, BarChart3, Boxes, ShoppingBag, TrendingUp, BookOpen, Percent, UserCog, ShieldCheck, MonitorSmartphone, SlidersHorizontal, History, ArrowLeftRight, Landmark, Database, Settings, Printer, Info, ReceiptText, LineChart, CalendarDays, WalletCards, Ban, Wrench, Upload, AlertTriangle, FileWarning, type LucideIcon,
+  CreditCard, BarChart3, Boxes, ShoppingBag, TrendingUp, BookOpen, Percent, UserCog, ShieldCheck, MonitorSmartphone, SlidersHorizontal, History, ArrowLeftRight, Landmark, Database, Settings, Printer, Info, ReceiptText, LineChart, CalendarDays, WalletCards, Ban, Wrench, Upload, AlertTriangle, FileWarning, LifeBuoy, HelpCircle, type LucideIcon,
 } from 'lucide-react';
 
 /** `desktop` = hanya muncul di aplikasi desktop (Tauri). */
@@ -83,6 +83,13 @@ export const MENU: MenuGroup[] = [
       { path: '/pengaturan/log', label: 'Log Aktivitas', icon: History, perm: 'pengaturan.log' },
       { path: '/pengaturan/printer', label: 'Printer & Laci', icon: Printer, perm: 'dashboard', desktop: true },
       { path: '/pengaturan/tentang', label: 'Tentang Aplikasi', icon: Info, perm: 'dashboard' },
+    ],
+  },
+  {
+    label: 'Bantuan',
+    icon: LifeBuoy,
+    items: [
+      { path: '/bantuan', label: 'Pusat Bantuan', icon: HelpCircle, perm: 'dashboard', desc: 'Panduan seluruh fitur, dicari per kata kunci; isi menyesuaikan hak akses tiap peran.' },
     ],
   },
 ];

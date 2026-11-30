@@ -32,6 +32,7 @@ import { TitipPage } from '@/pages/keuangan/TitipPage';
 import { LaporanPage } from '@/pages/laporan/LaporanPage';
 import { PrinterPage } from '@/pages/desktop/PrinterPage';
 import { AboutPage } from '@/pages/AboutPage';
+import { BantuanPage } from '@/pages/BantuanPage';
 import { StokPage } from '@/pages/stok/StokPage';
 import { PembelianPage } from '@/pages/stok/PembelianPage';
 import { LabaRugiPage } from '@/pages/laporan/LabaRugiPage';
@@ -87,6 +88,7 @@ const PAGES: Record<string, () => ReactElement | null> = {
   '/pengaturan/perbaikan': MaintenancePage,
   '/pengaturan/printer': PrinterPage,
   '/pengaturan/tentang': AboutPage,
+  '/bantuan': BantuanPage,
 };
 
 function Guard({ perm, owner, children }: { perm: string; owner?: boolean; children: ReactElement }) {
