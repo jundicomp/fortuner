@@ -43,6 +43,7 @@ export function ProduksiPage() {
   const [open, setOpen] = useState('');
   const [expand, setExpand] = useState<Set<string>>(new Set());
   const [laci, setLaci] = useState(false);
+  const [focus, setFocus] = useState<'' | Status>('');
   const [page, setPage] = useState(1);
   const [size, setSize] = useState<number | 'semua'>(25);
 
@@ -100,6 +101,13 @@ export function ProduksiPage() {
 
   const setM = (v: string) => { setMesin(v); try { localStorage.setItem(MKEY, v); } catch { /* abaikan */ } };
   const toggleExp = (id: string) => setExpand((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  // klik infografis → sorot kolom kanban yang sesuai (klik lagi = lepas)
+  const focusCol = (k: Status) => { setView('kanban'); if (k === 'diambil') setLaci(true); setFocus((f) => (f === k ? '' : k)); };
+
+  // badge angka ala notif WhatsApp: merah menyala + putih
+  const CountBadge = ({ n }: { n: number }) => (
+    <span className={`num inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs leading-none shadow-sm ${n > 0 ? 'bg-bad font-extrabold text-white' : 'bg-sunk font-bold text-muted'}`}>{n}</span>
+  );
 
   // aksi kontekstual (dipakai kanban & tabel)
   const actions = (i: Item) => {
@@ -182,13 +190,13 @@ export function ProduksiPage() {
         </div>
       </div>
 
-      {/* infografis */}
+      {/* infografis — klik untuk menyorot kolom kanban yang sesuai */}
       <div className="my-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat n={info.antr} l="Antrian" c="text-brand" />
-        <Stat n={info.pros} l="Sedang proses" />
-        <Stat n={info.sel} l="Selesai belum diambil" c="text-ok" />
+        <Stat n={info.antr} l="Antrian" c="text-brand" active={focus === 'antrian'} onClick={() => focusCol('antrian')} />
+        <Stat n={info.pros} l="Sedang proses" active={focus === 'proses'} onClick={() => focusCol('proses')} />
+        <Stat n={info.sel} l="Selesai belum diambil" c="text-ok" active={focus === 'selesai'} onClick={() => focusCol('selesai')} />
         <Stat n={info.tl} l="Terlambat janji" bad />
-        <Stat n={info.amb} l="Diambil (periode)" />
+        <Stat n={info.amb} l="Diambil (periode)" active={focus === 'diambil'} onClick={() => focusCol('diambil')} />
         <Stat n={info.klik} l="Total klik" />
       </div>
 
@@ -213,28 +221,13 @@ export function ProduksiPage() {
 
       {q.isLoading ? <div className="card p-6 text-sm text-muted">Memuat antrian…</div> : view === 'kanban' ? (
         <>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {COLS.map((c) => {
-              const list = byCol(c.key);
-              return (
-                <section key={c.key} className="flex min-w-0 flex-col gap-2.5 rounded-2xl bg-sunk/70 p-3">
-                  <div className="flex items-center justify-between px-1">
-                    <span className={`pill tint tint-text border ${c.tone}`}>{c.label}</span>
-                    <span className="num text-sm font-bold text-muted">{list.length}</span>
-                  </div>
-                  {!list.length && <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">Kosong</div>}
-                  {list.map((i) => <Card key={i.id} i={i} />)}
-                </section>
-              );
-            })}
-          </div>
-          {/* laci Diambil */}
-          <div className="mt-4 rounded-2xl border border-line bg-surface">
+          {/* laci Diambil — di atas kolom kerja, default tertutup */}
+          <div className={`mb-4 rounded-2xl border bg-surface transition ${focus === 'diambil' ? 'border-ink ring-2 ring-ink' : 'border-line'}`}>
             <button className="flex w-full items-center gap-2 px-4 py-3 text-left" onClick={() => setLaci((v) => !v)}>
               {laci ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-              <span className="font-bold">Diambil</span><span className="num rounded-full bg-sunk px-2 text-sm font-bold text-muted">{byCol('diambil').length}</span>
-              <span className="ml-2 text-xs text-muted">sudah diserahkan ke konsumen · periode {range.from === range.to ? range.from : `${range.from} s/d ${range.to}`}</span>
-              <button className="ml-auto text-xs font-bold text-brand" onClick={(e) => { e.stopPropagation(); setView('tabel'); setStatusF('diambil'); }}>Lihat semua di tabel →</button>
+              <span className="font-bold">Diambil</span><CountBadge n={byCol('diambil').length} />
+              <span className="ml-2 hidden text-xs text-muted sm:inline">sudah diserahkan ke konsumen · periode {range.from === range.to ? range.from : `${range.from} s/d ${range.to}`}</span>
+              <button className="ml-auto shrink-0 text-xs font-bold text-brand" onClick={(e) => { e.stopPropagation(); setView('tabel'); setStatusF('diambil'); }}>Lihat semua di tabel →</button>
             </button>
             {laci && (
               <div className="grid gap-2 border-t border-line p-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -248,6 +241,22 @@ export function ProduksiPage() {
                 ))}
               </div>
             )}
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {COLS.map((c) => {
+              const list = byCol(c.key);
+              const dim = focus && focus !== c.key;
+              return (
+                <section key={c.key} className={`flex min-w-0 flex-col gap-2.5 rounded-2xl bg-sunk/70 p-3 transition ${focus === c.key ? 'ring-2 ring-ink' : ''} ${dim ? 'opacity-50' : ''}`}>
+                  <div className="flex items-center justify-between px-1">
+                    <span className={`pill tint tint-text border ${c.tone}`}>{c.label}</span>
+                    <CountBadge n={list.length} />
+                  </div>
+                  {!list.length && <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">Kosong</div>}
+                  {list.map((i) => <Card key={i.id} i={i} />)}
+                </section>
+              );
+            })}
           </div>
         </>
       ) : (
@@ -297,11 +306,11 @@ export function ProduksiPage() {
   );
 }
 
-function Stat({ n, l, c, bad }: { n: number; l: string; c?: string; bad?: boolean }) {
-  return (
-    <div className={`card px-3.5 py-2.5 ${bad ? 'border-bad/30 bg-bad/5' : ''}`}>
-      <div className={`text-xl font-extrabold leading-none ${bad ? 'text-bad' : c || ''}`}>{nf(n)}</div>
-      <div className="mt-1 text-[11px] font-semibold leading-tight text-muted">{l}</div>
-    </div>
-  );
+function Stat({ n, l, c, bad, active, onClick }: { n: number; l: string; c?: string; bad?: boolean; active?: boolean; onClick?: () => void }) {
+  const cls = `card px-3.5 py-2.5 text-left transition ${bad ? 'border-bad/30 bg-bad/5' : ''} ${onClick ? 'cursor-pointer hover:border-muted hover:shadow' : ''} ${active ? 'border-ink ring-2 ring-ink' : ''}`;
+  const inner = (<>
+    <div className={`text-xl font-extrabold leading-none ${bad ? 'text-bad' : c || ''}`}>{nf(n)}</div>
+    <div className="mt-1 text-[11px] font-semibold leading-tight text-muted">{l}</div>
+  </>);
+  return onClick ? <button type="button" className={cls} onClick={onClick}>{inner}</button> : <div className={cls}>{inner}</div>;
 }
