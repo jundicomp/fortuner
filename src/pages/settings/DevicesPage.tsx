@@ -12,6 +12,16 @@ import { tglJam } from '@/lib/format';
 import { ROLES, type Device } from '@/types';
 import { useSettings } from '@/lib/queries';
 import { machineInfo, isDesktop } from '@/platform/desktop';
+import changelog from '@/changelog.json';
+
+/** Versi rilis terbaru (puncak changelog) sebagai patokan perbandingan versi perangkat. */
+const LATEST = String((changelog as { version: string }[])[0]?.version || '');
+/** Bandingkan dua versi semver sederhana. <0 a lebih lama, 0 sama, >0 a lebih baru. */
+const cmpVer = (a: string, b: string) => {
+  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d < 0 ? -1 : 1; }
+  return 0;
+};
 
 const ROLE_OPTS = ROLES.filter((r) => r.value !== 'owner' && r.value !== 'superadmin');
 const roleList = (v?: string) => (v || '').split(',').filter(Boolean);
@@ -29,6 +39,7 @@ export function DevicesPage() {
   const settings = useSettings();
   const maks = Number(settings.data?.maks_perangkat || 0);
   const aktif = (q.data || []).filter((d) => d.status === 'disetujui').length;
+  const perluUpdate = (q.data || []).filter((d) => d.versi_app && LATEST && cmpVer(d.versi_app, LATEST) < 0).length;
   const invalidate = () => qc.invalidateQueries({ queryKey: ['devices'] });
   const save = useMutation({ mutationFn: () => api('device.save', { device: edit }), onSuccess: () => { invalidate(); toast('Perangkat diperbarui'); setEdit(null); } });
   const register = useMutation({ mutationFn: () => api('device.registerThis', reg), onSuccess: () => { invalidate(); toast('Perangkat ini terdaftar dan disetujui'); setReg(null); } });
@@ -43,7 +54,17 @@ export function DevicesPage() {
     { accessorKey: 'status', header: 'Status', meta: { filter: 'select', filterLabel: (v) => STATUS[String(v)]?.[0] || String(v) }, cell: (c) => { const s = STATUS[c.getValue()] || ['?', 'pill-mute']; return <span className={`pill ${s[1]}`}>{s[0]}</span>; } },
     { id: 'role', accessorFn: (r) => roleText(r.role_izin), header: 'Boleh dipakai', cell: (c) => <span className={roleList(c.row.original.role_izin).length ? 'font-semibold' : 'text-muted'}>{c.getValue()}</span> },
     { accessorKey: 'lokasi', header: 'Lokasi', meta: { hideOnCard: true }, cell: (c) => c.getValue() || <span className="text-muted/60">–</span> },
-    { id: 'komputer', accessorFn: (r) => [r.nama_komputer, r.versi_app && `v${r.versi_app}`].filter(Boolean).join(' · '), header: 'Komputer / versi', meta: { hideOnCard: true }, cell: (c) => <span className="font-mono text-xs">{c.getValue() || '–'}</span> },
+    { id: 'komputer', accessorFn: (r) => [r.nama_komputer, r.versi_app && `v${r.versi_app}`, r.versi_app && LATEST ? (cmpVer(r.versi_app, LATEST) < 0 ? `(perlu update, terbaru v${LATEST})` : 'terbaru') : ''].filter(Boolean).join(' · '), header: 'Komputer / versi', meta: { hideOnCard: true },
+      cell: (c) => { const d = c.row.original; const v = d.versi_app; const cmp = v && LATEST ? cmpVer(v, LATEST) : null;
+        return (
+          <span className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+            <span>{d.nama_komputer || '–'}</span>
+            {v && <span className="text-muted">· v{v}</span>}
+            {cmp === 0 && <span className="pill pill-ok">Terbaru</span>}
+            {cmp != null && cmp < 0 && <span className="pill pill-warn" title={`Terbaru v${LATEST}`}>Perlu update</span>}
+            {cmp != null && cmp > 0 && <span className="pill pill-mute">Lebih baru</span>}
+          </span>
+        ); } },
     { accessorKey: 'disetujui_oleh', header: 'Disetujui oleh', meta: { hideOnCard: true } },
     { accessorKey: 'last_seen', header: 'Terakhir dipakai', cell: (c) => <span className="text-xs text-muted">{tglJam(c.getValue())}</span> },
   ];
@@ -74,6 +95,7 @@ export function DevicesPage() {
           <p className="mt-1 text-muted">Contoh <span className="font-mono text-ink">FT-K1-1026-0001</span>: nota ke-1 dari PC K1 bulan Oktober 2026. Tiap PC punya urutan sendiri, jadi nomor tidak bentrok walaupun dibuat saat offline.</p>
           {pending > 0 && <p className="mt-2 font-semibold text-warn">{pending} perangkat menunggu persetujuan.</p>}
           <p id="dev-limit" className={`mt-2 ${maks && aktif >= maks ? 'font-semibold text-warn' : 'text-muted'}`}>{aktif} perangkat aktif{maks ? ` dari batas ${maks}` : ' · tanpa batas'} (atur di Pengaturan → Umum).</p>
+          {LATEST && <p className="mt-1.5 text-muted">Versi terbaru <span className="font-mono text-ink">v{LATEST}</span>{perluUpdate ? <> · <span className="font-semibold text-warn">{perluUpdate} perangkat perlu update</span></> : ' · semua perangkat sudah terbaru'}.</p>}
         </div>
       </div>
       <DataTable<Device>
