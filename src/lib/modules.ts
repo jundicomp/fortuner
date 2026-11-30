@@ -1,39 +1,46 @@
 import type { PermissionMap, Role } from '@/types';
 
-/** Daftar modul/sub modul yang punya hak akses. Kunci ini juga dipakai Apps Script (lihat apps-script/Permissions.gs). */
-export const MODULES: { key: string; label: string; group: string }[] = [
-  { key: 'dashboard', label: 'Dashboard', group: 'Umum' },
-  { key: 'fo', label: 'Front Office (buat order)', group: 'Transaksi' },
-  { key: 'kasir.harga_manual', label: 'Ubah harga di Front Office', group: 'Transaksi' },
-  { key: 'kasir', label: 'Kasir (terima pembayaran)', group: 'Transaksi' },
-  { key: 'order', label: 'Order', group: 'Transaksi' },
-  { key: 'produksi', label: 'Produksi', group: 'Transaksi' },
-  { key: 'piutang', label: 'Piutang', group: 'Keuangan' },
-  { key: 'pengeluaran', label: 'Pengeluaran', group: 'Keuangan' },
-  { key: 'hutang', label: 'Hutang Supplier', group: 'Keuangan' },
-  { key: 'kas', label: 'Kas', group: 'Keuangan' },
-  { key: 'pindah_dana', label: 'Pindah dana & rekonsiliasi', group: 'Keuangan' },
-  { key: 'pengeluaran.titip', label: 'Titip catat pengeluaran owner', group: 'Keuangan' },
-  { key: 'pembatalan', label: 'Pembatalan nota (tambah = ajukan, ubah = setujui)', group: 'Keuangan' },
-  { key: 'pembatalan.owner', label: 'Setujui pembatalan besar & pencairan deposit', group: 'Keuangan' },
-  { key: 'deposit', label: 'Deposit konsumen (tambah = top-up)', group: 'Keuangan' },
-  { key: 'mesin', label: 'Mesin & Operator', group: 'Operasional' },
-  { key: 'mesin.reject', label: 'Kesalahan cetak (reject)', group: 'Operasional' },
-  { key: 'stok', label: 'Stok bahan & opname', group: 'Operasional' },
-  { key: 'pembelian', label: 'Pembelian bahan', group: 'Operasional' },
-  { key: 'master.produk', label: 'Produk & Harga', group: 'Master Data' },
-  { key: 'master.harga_beli', label: 'Lihat harga beli', group: 'Master Data' },
-  { key: 'master.konsumen', label: 'Konsumen', group: 'Master Data' },
-  { key: 'master.supplier', label: 'Supplier', group: 'Master Data' },
-  { key: 'master.mesin', label: 'Mesin', group: 'Master Data' },
-  { key: 'master.metode', label: 'Metode Bayar', group: 'Master Data' },
-  { key: 'laporan', label: 'Laporan', group: 'Laporan' },
-  { key: 'laporan.laba', label: 'Laporan laba', group: 'Laporan' },
-  { key: 'pengaturan.user', label: 'User', group: 'Pengaturan' },
-  { key: 'pengaturan.role', label: 'Hak akses role', group: 'Pengaturan' },
-  { key: 'pengaturan.perangkat', label: 'Perangkat', group: 'Pengaturan' },
-  { key: 'pengaturan.umum', label: 'Pengaturan umum', group: 'Pengaturan' },
-  { key: 'pengaturan.log', label: 'Log aktivitas', group: 'Pengaturan' },
+export type Op = 'lihat' | 'tambah' | 'ubah' | 'hapus' | 'ekspor';
+
+/**
+ * Daftar modul/sub modul yang punya hak akses. Kunci ini juga dipakai Apps Script.
+ * `ops` = operasi yang BENAR-BENAR dipakai modul itu; halaman Hak Akses hanya menampilkan ceklis ini
+ * (mencegah salah-centang kolom yang tak berlaku, mis. Order→Tambah, master→Hapus).
+ * `toggle` = izin "boleh / tidak" (bukan CRUD) — ditampilkan sebagai satu ceklis "Boleh".
+ */
+export const MODULES: { key: string; label: string; group: string; ops: Op[]; toggle?: boolean }[] = [
+  { key: 'dashboard', label: 'Dashboard', group: 'Umum', ops: ['lihat'] },
+  { key: 'fo', label: 'Front Office (buat order)', group: 'Transaksi', ops: ['lihat', 'tambah'] },
+  { key: 'kasir.harga_manual', label: 'Ubah harga di Front Office', group: 'Transaksi', ops: ['ubah'], toggle: true },
+  { key: 'kasir', label: 'Kasir (terima pembayaran)', group: 'Transaksi', ops: ['lihat', 'tambah'] },
+  { key: 'order', label: 'Order', group: 'Transaksi', ops: ['lihat', 'ubah', 'hapus', 'ekspor'] },
+  { key: 'produksi', label: 'Produksi', group: 'Transaksi', ops: ['lihat', 'ubah'] },
+  { key: 'piutang', label: 'Piutang', group: 'Keuangan', ops: ['lihat', 'ubah', 'ekspor'] },
+  { key: 'pengeluaran', label: 'Pengeluaran', group: 'Keuangan', ops: ['lihat', 'tambah', 'ubah', 'hapus', 'ekspor'] },
+  { key: 'hutang', label: 'Hutang Supplier', group: 'Keuangan', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'kas', label: 'Kas', group: 'Keuangan', ops: ['lihat', 'tambah', 'ubah', 'hapus', 'ekspor'] },
+  { key: 'pindah_dana', label: 'Pindah dana & rekonsiliasi', group: 'Keuangan', ops: ['lihat', 'tambah', 'ubah', 'hapus', 'ekspor'] },
+  { key: 'pengeluaran.titip', label: 'Titip catat pengeluaran owner', group: 'Keuangan', ops: ['lihat', 'tambah', 'ekspor'] },
+  { key: 'pembatalan', label: 'Pembatalan nota (tambah = ajukan, ubah = setujui)', group: 'Keuangan', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'pembatalan.owner', label: 'Setujui pembatalan besar & pencairan deposit', group: 'Keuangan', ops: ['ubah'], toggle: true },
+  { key: 'deposit', label: 'Deposit konsumen (tambah = top-up)', group: 'Keuangan', ops: ['lihat', 'tambah', 'ekspor'] },
+  { key: 'mesin', label: 'Mesin & Operator', group: 'Operasional', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'mesin.reject', label: 'Kesalahan cetak (reject)', group: 'Operasional', ops: ['lihat', 'tambah'] },
+  { key: 'stok', label: 'Stok bahan & opname', group: 'Operasional', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'pembelian', label: 'Pembelian bahan', group: 'Operasional', ops: ['lihat', 'tambah', 'hapus', 'ekspor'] },
+  { key: 'master.produk', label: 'Produk & Harga', group: 'Master Data', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'master.harga_beli', label: 'Lihat harga beli', group: 'Master Data', ops: ['lihat'], toggle: true },
+  { key: 'master.konsumen', label: 'Konsumen', group: 'Master Data', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'master.supplier', label: 'Supplier', group: 'Master Data', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'master.mesin', label: 'Mesin', group: 'Master Data', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'master.metode', label: 'Metode Bayar', group: 'Master Data', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'laporan', label: 'Laporan', group: 'Laporan', ops: ['lihat', 'ekspor'] },
+  { key: 'laporan.laba', label: 'Laporan laba (+ jurnal manual)', group: 'Laporan', ops: ['lihat', 'tambah', 'hapus', 'ekspor'] },
+  { key: 'pengaturan.user', label: 'User', group: 'Pengaturan', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'pengaturan.role', label: 'Hak akses role', group: 'Pengaturan', ops: ['lihat', 'ubah'] },
+  { key: 'pengaturan.perangkat', label: 'Perangkat', group: 'Pengaturan', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
+  { key: 'pengaturan.umum', label: 'Pengaturan umum', group: 'Pengaturan', ops: ['lihat', 'ubah'] },
+  { key: 'pengaturan.log', label: 'Log aktivitas', group: 'Pengaturan', ops: ['lihat', 'ekspor'] },
 ];
 
 export const OPS = ['lihat', 'tambah', 'ubah', 'hapus', 'ekspor'] as const;
@@ -55,11 +62,13 @@ export function defaultPermissions(role: Role): PermissionMap {
       set(MODULES.map((m) => m.key).filter((k) => k !== 'laporan.laba' && k !== 'pembatalan.owner'), all);
       break;
     case 'cs':
-      set(['dashboard', 'order', 'produksi', 'master.produk'], view);
+      // FO: buat nota, pantau produksi, tandai barang diambil — TANPA terima uang.
+      set(['dashboard', 'produksi', 'master.produk'], view);
+      set(['order'], { lihat: true, ubah: true, ekspor: true }); // ubah = tandai diambil (bukan bayar)
       set(['fo'], { lihat: true, tambah: true });
       set(['master.konsumen'], { lihat: true, tambah: true, ubah: true });
       set(['pembatalan'], { tambah: true });
-      set(['deposit'], view);
+      set(['deposit'], { lihat: true });
       break;
     case 'kasir':
       set(['dashboard', 'produksi', 'master.produk', 'master.konsumen'], view);

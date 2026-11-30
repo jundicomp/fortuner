@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.3.19",
+    "tanggal": "2026-11-30",
+    "catatan": [
+      "Papan Produksi dirombak: dua tampilan lewat toggle Kanban/Tabel (data sama). Kanban kartu ringkas (klik untuk buka detail & aksi), plus laci Diambil + tombol 'Lihat semua di tabel'.",
+      "Produksi: strip infografis (Antrian, Proses, Selesai belum diambil, Terlambat, Diambil, total klik), filter tanggal (Hari ini/Kemarin/7 hari/Bulan ini/rentang), filter mesin & pencarian. Item yang sudah diambil kini ikut tampil (dibatasi rentang tanggal).",
+      "Tampilan Tabel Produksi: baris read-only dengan tombol aksi kontekstual (Mulai/Selesai/Serahkan), filter status, pilihan tampil 25/50/100/Semua + paginasi, dan Export Excel sesuai filter.",
+      "Perbaikan hak akses penting: menerima pembayaran kini HANYA untuk Kasir (dan Keuangan via Piutang). 'Ubah order' tidak lagi membuka pembayaran — FO yang menandai selesai/diambil tidak bisa lagi terima uang.",
+      "Default hak akses Front Office (CS) dirapikan: bisa tandai diambil (Order Ubah) & pantau produksi, tanpa akses kasir. Menandai produksi selesai tetap wewenang operator.",
+      "Halaman Hak Akses dirapikan: tiap modul hanya menampilkan kolom CRUD yang benar-benar berlaku (mis. Order tanpa Tambah, master tanpa Hapus); izin 'boleh/tidak' ditandai khusus."
+    ]
+  },
+  {
     "version": "1.3.18",
     "tanggal": "2026-11-29",
     "catatan": [

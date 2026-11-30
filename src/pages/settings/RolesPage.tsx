@@ -54,11 +54,13 @@ export function RolesPage() {
                 <tr><td colSpan={6} className="border-t border-line bg-canvas px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">{g}</td></tr>
                 {MODULES.filter((m) => m.group === g).map((m) => (
                   <tr key={m.key} className="border-t border-line">
-                    <td className="px-4 py-2 font-semibold">{m.label}</td>
+                    <td className="px-4 py-2 font-semibold">{m.label}{m.toggle && <span className="ml-1.5 rounded bg-sunk px-1.5 py-0.5 text-[10px] font-bold text-muted">boleh / tidak</span>}</td>
                     {OPS.map((o) => (
                       <td key={o} className="px-2 py-2 text-center">
-                        <input type="checkbox" aria-label={`${m.label} ${OP_LABEL[o]}`} className="h-4 w-4 accent-[rgb(var(--brand))]" disabled={locked}
-                          checked={!!draft[m.key]?.[o]} onChange={() => toggle(m.key, o)} />
+                        {m.ops.includes(o)
+                          ? <input type="checkbox" aria-label={`${m.label} ${m.toggle ? 'Boleh' : OP_LABEL[o]}`} className="h-4 w-4 accent-[rgb(var(--brand))]" disabled={locked}
+                              checked={!!draft[m.key]?.[o]} onChange={() => toggle(m.key, o)} />
+                          : <span className="select-none text-line" title="tidak berlaku">–</span>}
                       </td>
                     ))}
                   </tr>

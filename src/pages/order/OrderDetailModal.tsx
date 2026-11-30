@@ -219,7 +219,7 @@ export function OrderDetailModal({ orderId, onClose }: { orderId: string; onClos
 
           {!panel && (
             <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-              {!o.batal && o.sisa > 0 && (can('kasir', 'tambah') || can('order', 'ubah') || can('piutang', 'ubah')) && (
+              {!o.batal && o.sisa > 0 && (can('kasir', 'tambah') || can('piutang', 'ubah')) && (
                 <button className="btn btn-primary" onClick={() => { pay.reset(); setNominalIn(String(o.sisa)); setDiterimaIn(''); setMethodId(methodList.find((m) => m.jenis === 'tunai')?.id || ''); setPanel('bayar'); }}><HandCoins size={16} />Bayar</button>
               )}
               {!o.batal && can('order', 'ubah') && (o.status_ambil === 'diambil'

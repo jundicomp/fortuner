@@ -1312,7 +1312,8 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
   'orders.pay': {
     auth: true,
     fn: (c, p) => {
-      if (!c.perms?.kasir?.tambah && !c.perms?.order?.ubah && !c.perms?.piutang?.ubah) fail('FORBIDDEN', 'Anda tidak punya akses untuk mencatat pembayaran.');
+      // Pembayaran hanya untuk kasir (dan keuangan via piutang). order.ubah TIDAK boleh bayar — FO yang menandai selesai/diambil tidak berhak terima uang.
+      if (!c.perms?.kasir?.tambah && !c.perms?.piutang?.ubah) fail('FORBIDDEN', 'Anda tidak punya akses untuk mencatat pembayaran.');
       return c.s.withLock(() => {
         const pid = str(p.payment_id) || newId(c.env, 'pmt');
         const exist = c.s.all('payments').find((x) => x.id === pid);
@@ -1364,8 +1365,10 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
     auth: true,
     fn: (c, p) => {
       need(c, 'produksi');
-      const doneDays = Math.max(0, Math.min(30, Number(p.done_days ?? 1)));
-      const since = addDays(c.env.today(), -doneDays);
+      // Antrian/Proses & Selesai-belum-diambil selalu tampil (status aktif). Item yang SUDAH diambil dibatasi rentang tgl ambil (default hari ini).
+      const today = c.env.today();
+      const from = isYmd(str(p.from)) ? str(p.from) : today;
+      const to = isYmd(str(p.to)) ? str(p.to) : today;
       const orders = Object.fromEntries(c.s.all('orders').filter((o) => !bool(o.batal)).map((o) => [o.id, o]));
       const cust = Object.fromEntries(c.s.all('customers').map((x) => [x.id, x.nama]));
       const users = Object.fromEntries(c.s.all('users').map((x) => [x.id, x.nama]));
@@ -1375,15 +1378,19 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
       return c.s.all('order_items').filter((i) => {
         const o = orders[str(i.order_id)];
         if (!o || i.status_produksi === 'batal') return false;
-        if (i.status_produksi !== 'selesai') return true;
-        return o.status_ambil !== 'diambil' && str(i.selesai_at).slice(0, 10) >= since;
+        if (i.status_produksi !== 'selesai') return true;        // antrian & proses: selalu
+        if (o.status_ambil !== 'diambil') return true;           // selesai belum diambil: selalu (nunggu diambil)
+        const t = str(o.tgl_ambil).slice(0, 10);                 // selesai & sudah diambil: ikut rentang tanggal ambil
+        return t >= from && t <= to;
       }).map((i) => {
         const o = orders[str(i.order_id)] as Row;
+        const diambil = o.status_ambil === 'diambil';
         return {
           id: i.id, order_id: i.order_id, nomor: o.nomor, tanggal: o.tanggal, order_created: o.created_at, customer: str(cust[str(o.customer_id)]), fo: str(users[str(o.cs_id)]),
           desain: o.desain, janji_selesai: o.janji_selesai, catatan: o.catatan, status_bayar: o.status_bayar,
           nama_produk: i.nama_produk, keterangan: i.keterangan, qty: i.qty, sisi: i.sisi, klik: i.klik, ukuran_cutting: i.ukuran_cutting, jenis_harga: str(jenis[str(i.product_id)]), kertas_sendiri: ksProd.has(str(i.product_id)),
           mesin_id: i.mesin_id, mesin_nama: str(mesinNama[str(i.mesin_id)]), status_produksi: i.status_produksi, operator: str(users[str(i.operator_id)]), selesai_at: i.selesai_at, updated_at: i.updated_at,
+          diambil, tgl_ambil: diambil ? o.tgl_ambil : '',
         };
       });
     },
