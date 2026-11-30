@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CloudOff, Plus } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '@/components/table/DataTable';
@@ -28,9 +28,28 @@ export function OrderPage() {
   // terbaru di atas (urutan waktu dibuat, lintas PC)
   const sorted = useMemo(() => [...(q.data || [])].sort((a, b) => b.created_at.localeCompare(a.created_at)), [q.data]);
 
+  // infografis periode (baca semua data periode, abaikan nota batal untuk nilai)
+  const kpi = useMemo(() => {
+    const a = (q.data || []).filter((o) => !o.batal);
+    return {
+      nota: a.length,
+      nilai: a.reduce((s2, o) => s2 + (o.total || 0), 0),
+      terbayar: a.reduce((s2, o) => s2 + (o.terbayar || 0), 0),
+      piutang: a.reduce((s2, o) => s2 + Math.max(0, o.sisa || 0), 0),
+      belumLunas: a.filter((o) => o.status_bayar !== 'lunas' && (o.sisa || 0) > 0).length,
+      siap: a.filter((o) => o.produksi_selesai && o.status_ambil !== 'diambil').length,
+    };
+  }, [q.data]);
+
+  // jam saja (HH.MM) dari waktu asli nota dibuat FO
+  const jamSaja = (iso?: string) => { if (!iso) return ''; const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }); };
+
   const columns: ColumnDef<Order, any>[] = [
+    { id: 'no', header: '#', enableSorting: false, enableHiding: false, meta: { align: 'center', noExport: true, hideOnCard: true, className: 'w-10 text-muted' },
+      cell: ({ row, table }) => { const rows = table.getSortedRowModel().rows; const i = rows.findIndex((r) => r.id === row.id); return <span className="num text-muted">{i >= 0 ? i + 1 : ''}</span>; } },
     { accessorKey: 'nomor', header: 'No. nota', cell: (c) => <span className="whitespace-nowrap font-mono text-xs font-bold">{c.getValue()}{c.row.original.dibuat_offline && <CloudOff size={12} className="ml-1 inline text-warn" />}</span>, meta: { hideOnCard: true } },
-    { accessorKey: 'tanggal', header: 'Tanggal', cell: (c) => <span className="num whitespace-nowrap">{tgl(c.getValue())}</span> },
+    { id: 'tanggal', accessorFn: (r) => r.created_at || r.tanggal, header: 'Tanggal', meta: { label: 'Tanggal', exportValue: (r) => tglJam(r.created_at || r.tanggal) },
+      cell: (c) => { const o = c.row.original; return <span className="whitespace-nowrap"><span className="num">{tgl(o.tanggal)}</span>{o.created_at && <span className="num block text-[11px] text-muted">{jamSaja(o.created_at)}</span>}</span>; } },
     { accessorKey: 'customer_nama', header: 'Konsumen', cell: (c) => <span className="font-semibold">{c.getValue()}</span>, meta: { hideOnCard: true } },
     { accessorKey: 'ringkas', header: 'Isi', cell: (c) => <span className="line-clamp-1 max-w-[220px] text-xs text-muted" title={c.getValue()}>{c.row.original.item_count} item · {c.getValue()}</span>, meta: { hideOnCard: true } },
     { accessorKey: 'cs_nama', header: 'CS', meta: { filter: 'select' } },
@@ -62,6 +81,15 @@ export function OrderPage() {
         </section>
       )}
       {q.error && !s.online && <div className="mb-4 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-warn">Daftar order butuh internet. Nota baru tetap bisa dibuat di Kasir pada PC kantor yang terdaftar.</div>}
+      {!q.isLoading && (q.data?.length ?? 0) > 0 && (
+        <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+          <StatCard v={nf(kpi.nota)} l="Jumlah nota" />
+          <StatCard v={<><span className="mr-0.5 text-xs text-muted">Rp</span>{nf(kpi.nilai)}</>} l="Nilai order" />
+          <StatCard v={<><span className="mr-0.5 text-xs text-muted">Rp</span>{nf(kpi.terbayar)}</>} l="Terbayar" c="text-ok" />
+          <StatCard v={<><span className="mr-0.5 text-xs text-muted">Rp</span>{nf(kpi.piutang)}</>} l={<>Piutang (sisa) · <span className="font-semibold text-warn">{nf(kpi.belumLunas)} nota</span> belum lunas</>} bad />
+          <StatCard v={nf(kpi.siap)} l="Siap diambil" c="text-brand" />
+        </div>
+      )}
       <DataTable<Order>
         data={sorted} loading={q.isLoading} columns={columns} title="Order" storageKey="order-list"
         canExport={can('order', 'ekspor')} searchPlaceholder="Cari nomor nota, konsumen, atau isi…" onRowClick={(r) => setOpen(r.id)}
@@ -71,5 +99,14 @@ export function OrderPage() {
       />
       {open && <OrderDetailModal orderId={open} onClose={() => setOpen('')} />}
     </>
+  );
+}
+
+function StatCard({ v, l, c, bad }: { v: ReactNode; l: ReactNode; c?: string; bad?: boolean }) {
+  return (
+    <div className={`card px-4 py-3 ${bad ? 'border-bad/30 bg-bad/5' : ''}`}>
+      <div className={`text-xl font-extrabold leading-none ${bad ? 'text-bad' : c || ''}`}>{v}</div>
+      <div className="mt-1.5 text-[11px] font-semibold leading-tight text-muted">{l}</div>
+    </div>
   );
 }
