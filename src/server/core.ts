@@ -1424,33 +1424,65 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
     fn: (c, p) => {
       need(c, 'mesin');
       const from = str(p.from) || addDays(c.env.today(), -30), to = str(p.to) || c.env.today();
-      const orders = Object.fromEntries(c.s.all('orders').filter((o) => !bool(o.batal)).map((o) => [o.id, o.tanggal]));
-      // klik dari FO per tanggal+mesin (dari isi nota)
-      const fo: Record<string, number> = {};
-      c.s.all('order_items').forEach((i) => {
-        const t = str(orders[str(i.order_id)]);
-        if (!t || t < from || t > to) return;
-        const k = `${t}|${i.mesin_id}`; fo[k] = (fo[k] || 0) + Number(i.klik || 0);
-      });
       const machines = c.s.all('machines').filter((m) => bool(m.pakai_counter));
-      const rows = c.s.all('machine_counters').filter((r) => str(r.tanggal) >= from && str(r.tanggal) <= to);
-      // baris yang belum diisi tetap muncul bila ada klik FO, supaya kelihatan
-      Object.keys(fo).forEach((k) => {
-        const [t, m] = k.split('|');
-        if (machines.some((x) => x.id === m) && !rows.some((r) => r.tanggal === t && r.mesin_id === m)) rows.push({ id: '', tanggal: t, mesin_id: m });
+      const mSet = new Set(machines.map((m) => str(m.id)));
+      const mName: Record<string, string> = Object.fromEntries(machines.map((m) => [str(m.id), str(m.nama)]));
+      const orders = Object.fromEntries(c.s.all('orders').map((o) => [str(o.id), o]));
+
+      // RENCANA (target "kalau semua jalan"): klik semua item non-batal per mesin, dipecah per status,
+      // berdasarkan tanggal nota. Selisih Selesai↔Total = beban yang belum kelar.
+      const plan: Record<string, { antrian: number; proses: number; selesai: number }> = {};
+      machines.forEach((m) => (plan[str(m.id)] = { antrian: 0, proses: 0, selesai: 0 }));
+      c.s.all('order_items').forEach((i) => {
+        const mid = str(i.mesin_id); if (!mSet.has(mid)) return;
+        const st = str(i.status_produksi);
+        if (st !== 'antrian' && st !== 'proses' && st !== 'selesai') return; // 'batal' & lainnya diabaikan
+        const o = orders[str(i.order_id)]; if (!o) return;
+        const t = str(o.tanggal); if (t < from || t > to) return;
+        plan[mid][st] += Number(i.klik || 0);
       });
-      const last = (mesin: string, before: string) => c.s.all('machine_counters').filter((r) => r.mesin_id === mesin && str(r.tanggal) < before && r.counter_akhir != null)
+
+      // REALISASI: klik yang BENAR dicetak = item 'selesai', dihitung pada TANGGAL SELESAI (selesai_at).
+      const ksel: Record<string, number> = {};
+      c.s.all('order_items').forEach((i) => {
+        if (str(i.status_produksi) !== 'selesai') return;
+        const mid = str(i.mesin_id); if (!mSet.has(mid)) return;
+        const d = str(i.selesai_at).slice(0, 10); if (!d || d < from || d > to) return;
+        const k = `${d}|${mid}`; ksel[k] = (ksel[k] || 0) + Number(i.klik || 0);
+      });
+      // Reject otomatis dari pencatatan Kesalahan Cetak (print_rejects), per tanggal+mesin.
+      const rej: Record<string, number> = {};
+      c.s.all('print_rejects').forEach((r) => {
+        const mid = str(r.mesin_id); if (!mSet.has(mid)) return;
+        const t = str(r.tanggal); if (t < from || t > to) return;
+        const k = `${t}|${mid}`; rej[k] = (rej[k] || 0) + Number(r.jumlah || 0);
+      });
+      const counters = c.s.all('machine_counters').filter((r) => str(r.tanggal) >= from && str(r.tanggal) <= to && mSet.has(str(r.mesin_id)));
+      const last = (mesin: string, before: string) => c.s.all('machine_counters').filter((r) => str(r.mesin_id) === mesin && str(r.tanggal) < before && r.counter_akhir != null)
         .sort((a, b) => str(b.tanggal).localeCompare(str(a.tanggal)))[0];
+
+      const keys = new Set<string>([...counters.map((r) => `${str(r.tanggal)}|${str(r.mesin_id)}`), ...Object.keys(ksel), ...Object.keys(rej)]);
+      const rows = Array.from(keys).map((k) => {
+        const [t, mid] = k.split('|');
+        const cr = counters.find((r) => str(r.tanggal) === t && str(r.mesin_id) === mid);
+        const awal = cr && cr.counter_awal != null ? Number(cr.counter_awal) : null;
+        const akhir = cr && cr.counter_akhir != null ? Number(cr.counter_akhir) : null;
+        const klikMesin = awal != null && akhir != null ? akhir - awal : null;
+        const klikSelesai = ksel[k] || 0;
+        const reject = rej[k] || 0;
+        return {
+          id: cr ? str(cr.id) : '', tanggal: t, mesin_id: mid, mesin_nama: mName[mid] || '',
+          counter_awal: awal, counter_akhir: akhir, klik_mesin: klikMesin, klik_selesai: klikSelesai, reject,
+          selisih: klikMesin == null ? null : klikMesin - klikSelesai - reject,
+          keterangan: cr ? str(cr.keterangan) : '', awal_saran: last(mid, t)?.counter_akhir ?? null,
+        };
+      }).sort((a, b) => b.tanggal.localeCompare(a.tanggal) || a.mesin_nama.localeCompare(b.mesin_nama));
+
       return {
-        machines: machines.map((m) => ({ id: m.id, nama: m.nama, aktif: bool(m.aktif) })),
-        rows: rows.map((r) => {
-          const klikMesin = r.counter_akhir != null && r.counter_awal != null ? Number(r.counter_akhir) - Number(r.counter_awal) : null;
-          const reject = Number(r.reject_trouble || 0) + Number(r.reject_operator || 0) + Number(r.reject_fo || 0);
-          const klikFo = fo[`${r.tanggal}|${r.mesin_id}`] || 0;
-          const batal = Number(r.batal || 0);
-          return { ...r, klik_mesin: klikMesin, reject, klik_fo: klikFo, selisih: klikMesin == null ? null : klikMesin - reject - (klikFo - batal), awal_saran: last(str(r.mesin_id), str(r.tanggal))?.counter_akhir ?? null };
-        }),
-        last_akhir: Object.fromEntries(machines.map((m) => [m.id, last(str(m.id), '9999')?.counter_akhir ?? null])),
+        machines: machines.map((m) => ({ id: str(m.id), nama: str(m.nama), aktif: bool(m.aktif) })),
+        rencana: machines.map((m) => { const r = plan[str(m.id)]; return { mesin_id: str(m.id), mesin_nama: str(m.nama), antrian: r.antrian, proses: r.proses, selesai: r.selesai, total: r.antrian + r.proses + r.selesai }; }),
+        rows,
+        last_akhir: Object.fromEntries(machines.map((m) => [str(m.id), last(str(m.id), '9999')?.counter_akhir ?? null])),
       };
     },
   },

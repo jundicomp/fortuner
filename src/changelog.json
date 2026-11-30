@@ -11,7 +11,8 @@
       "Halaman Hak Akses dirapikan: tiap modul hanya menampilkan kolom CRUD yang benar-benar berlaku (mis. Order tanpa Tambah, master tanpa Hapus); izin 'boleh/tidak' ditandai khusus.",
       "Produksi: kartu infografis bisa diklik untuk menyorot kolom Kanban yang sesuai (Antrian/Proses/Selesai/Diambil). Laci Diambil dipindah ke atas kolom kerja. Angka jumlah di tiap kolom & laci kini badge merah-putih ala notifikasi.",
       "Halaman Order: tambah kolom nomor urut (#), kolom Tanggal kini menampilkan jam input FO (dari waktu asli nota dibuat), header kolom bisa diurut naik/turun, dan strip infografis di atas tabel (Jumlah nota, Nilai order, Terbayar, Piutang+jumlah nota belum lunas, Siap diambil) yang membaca seluruh data pada periode filter.",
-      "Menu baru: Pusat Bantuan (di bawah Pengaturan) — panduan seluruh fitur yang bisa dicari per kata kunci dengan highlight, tiap kartu punya tombol loncat ke menunya. Isi otomatis tersaring sesuai hak akses tiap peran; owner & admin melihat semua."
+      "Menu baru: Pusat Bantuan (di bawah Pengaturan) — panduan seluruh fitur yang bisa dicari per kata kunci dengan highlight, tiap kartu punya tombol loncat ke menunya. Isi otomatis tersaring sesuai hak akses tiap peran; owner & admin melihat semua.",
+      "Mesin & Operator dirombak: klik kini dihitung hanya saat item ditandai SELESAI (pada tanggal selesainya), bukan dari semua nota. Dua tabel baru — Rencana (target per status: antrian/proses/selesai + infografis) & Realisasi (counter fisik vs klik selesai). Reject otomatis dari menu Kesalahan Cetak (tak perlu input dua kali); kolom Batal & field reject manual dihapus. Selisih = Klik mesin − Klik selesai − Reject. Filter periode dengan navigasi maju/mundur + Export Excel per tabel."
     ]
   },
   {
