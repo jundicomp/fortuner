@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, CheckCircle2, CloudOff, FileCheck2, MessageCircle, Minus, Pencil, Plus, ReceiptText, RotateCcw, Settings2, Trash2, UserPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -70,6 +70,22 @@ export function FoPage() {
 
   const customer: CustomerLite | undefined = d?.customers.find((c) => c.id === customerId);
   const tipe: 'reseller' | 'enduser' = customer?.tipe === 'reseller' ? 'reseller' : 'enduser';
+
+  // ---------- isi WA konsumen (inline + popup otomatis) ----------
+  const [waVal, setWaVal] = useState('');
+  const [waOpen, setWaOpen] = useState(false);
+  const waPrompted = useRef<Set<string>>(new Set());
+  const canSetWa = can('master.konsumen', 'ubah');
+  const setWa = useMutation({
+    mutationFn: (telp: string) => api('customer.setWa', { id: customerId, telp: telp.trim() }),
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['pos'] }); setWaOpen(false); toast('Nomor WA konsumen disimpan'); },
+  });
+  useEffect(() => { setWaVal(''); setWa.reset(); }, [customerId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // popup otomatis saat konsumen tanpa WA dipilih (online + boleh ubah)
+    if (!customer || !syncState.online || !canSetWa) return;
+    const ok = !!customer.telp && customer.telp !== '-';
+    if (!ok && !waPrompted.current.has(customer.id)) { waPrompted.current.add(customer.id); setWaVal(''); setWaOpen(true); }
+  }, [customerId, customer, syncState.online, canSetWa]);
 
   useEffect(() => {
     if (!d) return;
@@ -231,8 +247,18 @@ export function FoPage() {
                   footer={<button className="btn btn-ghost btn-sm w-full justify-start" disabled={!syncState.online} onClick={() => setNewCust(true)}><UserPlus size={14} />Konsumen baru{!syncState.online ? ' (butuh internet)' : ''}</button>} />
               </Field>
               <div className="flex flex-wrap items-center gap-2 pb-1.5 text-sm">
-                {telpOk ? <span className="inline-flex items-center gap-1 text-xs text-muted"><MessageCircle size={13} className="text-[#1F8F4E]" />{customer?.telp}</span>
-                  : <span className="inline-flex items-center gap-1 text-xs text-warn"><MessageCircle size={13} />belum ada nomor WA</span>}
+                {telpOk ? (
+                  <span className="inline-flex items-center gap-1 text-xs text-muted"><MessageCircle size={13} className="text-[#1F8F4E]" />{customer?.telp}
+                    {customer && canSetWa && <button type="button" className="ml-1 text-brand hover:underline" onClick={() => { setWaVal(customer.telp || ''); setWa.reset(); setWaOpen(true); }}><Pencil size={11} className="inline" /></button>}
+                  </span>
+                ) : customer && canSetWa ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 text-xs text-warn"><MessageCircle size={13} />belum ada WA —</span>
+                    <input id="fo-wa" className="input w-44 py-1.5 text-sm" inputMode="tel" placeholder="mis. 0812-3456-7890" value={waVal} onChange={(e) => setWaVal(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && waVal.trim() && syncState.online && setWa.mutate(waVal)} />
+                    <button type="button" className="btn btn-primary btn-sm" disabled={!waVal.trim() || !syncState.online || setWa.isPending} onClick={() => setWa.mutate(waVal)}>Simpan</button>
+                    {!syncState.online && <span className="text-xs text-muted">(butuh internet)</span>}
+                  </span>
+                ) : <span className="inline-flex items-center gap-1 text-xs text-warn"><MessageCircle size={13} />belum ada nomor WA</span>}
               </div>
             </div>
           </section>
@@ -376,6 +402,16 @@ export function FoPage() {
         </ReceiptModal>
       )}
       {newCust && <NewCustomerModal onClose={() => setNewCust(false)} onCreated={async (id) => { await qc.invalidateQueries({ queryKey: ['pos'] }); setCustomerId(id); setNewCust(false); toast('Konsumen ditambahkan'); }} />}
+
+      <Modal open={waOpen} onClose={() => setWaOpen(false)} size="sm" title="Konsumen belum ada nomor WA"
+        subtitle={customer ? `${customer.nama} belum punya nomor WhatsApp. Isi sekarang?` : ''}
+        footer={<><button className="btn" onClick={() => setWaOpen(false)}>Lewati</button><button className="btn btn-primary" disabled={!waVal.trim() || !syncState.online || setWa.isPending} onClick={() => setWa.mutate(waVal)}>Simpan</button></>}>
+        <Field label="Nomor WhatsApp">
+          <input id="fo-wa-popup" autoFocus className="input" inputMode="tel" placeholder="mis. 0812-3456-7890" value={waVal} onChange={(e) => setWaVal(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && waVal.trim() && syncState.online && setWa.mutate(waVal)} />
+        </Field>
+        <p className="mt-2 text-xs text-muted">Tersimpan ke data konsumen — sekali isi, dipakai seterusnya.</p>
+        <ErrorBox error={setWa.error} />
+      </Modal>
     </>
   );
 }

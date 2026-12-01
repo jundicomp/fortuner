@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.3.20",
+    "tanggal": "2026-12-01",
+    "catatan": [
+      "Front Office: bisa isi nomor WA konsumen langsung di form — otomatis muncul popup saat memilih konsumen yang belum ada WA, dan bisa diisi/diubah inline. Tersimpan ke data konsumen.",
+      "Papan Produksi: kartu Kanban kini terbuka penuh (tanpa perlu klik) dengan label jelas — Nama, FO, Sumber file, Jenis cetakan — plus catatan & deadline.",
+      "Koreksi metode pembayaran: di detail nota (Order → klik nota → Pembayaran) ada tombol \"Ubah metode\" untuk membetulkan salah pilih (TF ↔ Tunai) pada nota yang sudah terbit/lunas. Nominal & tanggal tetap, rekap kas tunai vs bank otomatis ikut benar, tercatat di Log. Hak akses: izin baru \"Koreksi metode bayar\" — default untuk FO, Kasir, owner."
+    ]
+  },
+  {
     "version": "1.3.19",
     "tanggal": "2026-11-30",
     "catatan": [

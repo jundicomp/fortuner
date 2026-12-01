@@ -1339,6 +1339,39 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
       });
     },
   },
+  // Set/ubah nomor WA konsumen cepat dari form FO (tanpa buka master lengkap).
+  'customer.setWa': {
+    auth: true,
+    fn: (c, p) => {
+      need(c, 'master.konsumen', 'ubah');
+      return c.s.withLock(() => {
+        const cust = c.s.all('customers').find((x) => x.id === p.id) || fail('NOT_FOUND', 'Konsumen tidak ditemukan.');
+        const telp = str(p.telp).trim();
+        if (!telp) fail('VALIDATION', 'Nomor WA tidak boleh kosong.');
+        c.s.update('customers', 'id', str((cust as Row).id), { telp, ...stamp(c, false) });
+        log(c, 'ubah', 'customers', str((cust as Row).id), `Set no. WA ${(cust as Row).nama}: ${telp}`);
+        return { ok: true, id: str((cust as Row).id), telp };
+      });
+    },
+  },
+  // Koreksi metode sebuah pembayaran (mis. salah pilih Transfer padahal Tunai). Nominal & tanggal tetap.
+  'payment.metode': {
+    auth: true,
+    fn: (c, p) => {
+      if (!c.perms?.['kasir.koreksi_metode']?.ubah) fail('FORBIDDEN', 'Anda tidak punya akses untuk mengoreksi metode pembayaran.');
+      return c.s.withLock(() => {
+        const pay = c.s.all('payments').find((x) => x.id === p.payment_id) || fail('NOT_FOUND', 'Pembayaran tidak ditemukan.');
+        if (str((pay as Row).method_id) === DEPOSIT) fail('VALIDATION', 'Pembayaran via deposit tidak bisa diganti metodenya.');
+        const method = c.s.all('payment_methods').find((m) => m.id === p.method_id) || fail('VALIDATION', 'Pilih metode pembayaran.');
+        if ((method as Row).id === DEPOSIT) fail('VALIDATION', 'Metode tidak valid.');
+        if (str((pay as Row).method_id) === str((method as Row).id)) return orderDetail(c, str((pay as Row).order_id));
+        const lama = c.s.all('payment_methods').find((m) => m.id === (pay as Row).method_id);
+        c.s.update('payments', 'id', str((pay as Row).id), { method_id: str((method as Row).id), ...stamp(c, false) });
+        log(c, 'ubah', 'payments', str((pay as Row).id), `Koreksi metode bayar ${(pay as Row).order_id}: ${str(lama ? (lama as Row).nama : '?')} → ${(method as Row).nama} (Rp ${Number((pay as Row).nominal || 0).toLocaleString('id-ID')})`);
+        return orderDetail(c, str((pay as Row).order_id));
+      });
+    },
+  },
   'orders.ambil': {
     auth: true,
     fn: (c, p) => {

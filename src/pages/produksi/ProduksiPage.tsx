@@ -41,7 +41,6 @@ export function ProduksiPage() {
   const [cTo, setCTo] = useState(ymd());
   const [statusF, setStatusF] = useState<'' | Status>('');
   const [open, setOpen] = useState('');
-  const [expand, setExpand] = useState<Set<string>>(new Set());
   const [laci, setLaci] = useState(false);
   const [focus, setFocus] = useState<'' | Status>('');
   const [page, setPage] = useState(1);
@@ -100,7 +99,6 @@ export function ProduksiPage() {
   }, [base]);
 
   const setM = (v: string) => { setMesin(v); try { localStorage.setItem(MKEY, v); } catch { /* abaikan */ } };
-  const toggleExp = (id: string) => setExpand((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   // klik infografis → sorot kolom kanban yang sesuai (klik lagi = lepas)
   const focusCol = (k: Status) => { setView('kanban'); if (k === 'diambil') setLaci(true); setFocus((f) => (f === k ? '' : k)); };
 
@@ -129,39 +127,34 @@ export function ProduksiPage() {
     : i.diambil ? <span className="text-[11px] text-muted">diambil {tglJam(i.tgl_ambil || '')}</span>
       : i.status_produksi === 'selesai' ? <span className="text-[11px] text-ok">selesai {tglJam(i.selesai_at)}</span> : <span className="text-[11px] text-muted">—</span>;
 
-  // ---- kartu ringkas (kanban) ----
-  const Card = ({ i }: { i: Item }) => {
-    const ex = expand.has(i.id);
-    return (
-      <div className={`kanban-card tint ${TONE[stOf(i)]} rounded-xl border p-2.5 shadow-sm ${late(i) ? 'ring-2 ring-bad/50' : soon(i) ? 'ring-2 ring-warn/40' : ''}`}>
-        <button className="flex w-full items-center gap-1.5 text-left" onClick={() => toggleExp(i.id)}>
-          {ex ? <ChevronDown size={13} className="shrink-0 text-muted" /> : <ChevronRight size={13} className="shrink-0 text-muted" />}
-          <span className="truncate font-bold leading-snug">{namaSisi(i.nama_produk, i.sisi)}{i.jenis_harga === 'cutting' ? ` · ${CUT_SIZES[i.ukuran_cutting]}` : ''}</span>
-          {!mesin && <span className="ml-auto shrink-0 font-mono text-[10px] uppercase text-brand">{mName[i.mesin_id] || '–'}</span>}
-        </button>
-        <div className="mt-1 flex items-center gap-2 pl-[18px] text-xs text-muted">
-          <button className="font-mono font-bold text-ink hover:text-brand" onClick={() => setOpen(i.order_id)}>{i.nomor}</button>
-          <span className="num">{nf(i.qty)} lbr{i.klik !== i.qty ? ` · ${nf(i.klik)} klik` : ''}</span>
-          {i.kertas_sendiri && <span className="rounded bg-warn/15 px-1 text-[9px] font-bold text-warn">KS</span>}
-          <span className="ml-auto"><JanjiBadge i={i} /></span>
-        </div>
-        {ex && (
-          <div className="mt-2 flex flex-col gap-1 border-t border-line/70 pl-[18px] pt-2 text-xs text-muted">
-            <span className="truncate">{i.customer} · FO {i.fo}</span>
-            {i.desain && <span className="flex items-center gap-1 truncate"><FileText size={12} className="shrink-0" />{i.desain}</span>}
-            {i.keterangan && <span>{i.keterangan}</span>}
-            {i.catatan && <span className="rounded bg-sunk px-1.5 py-1 text-ink">{i.catatan}</span>}
-            {i.status_produksi !== 'antrian' && i.operator && <span>{i.status_produksi === 'selesai' ? 'Selesai oleh ' : 'Dikerjakan '}{i.operator}</span>}
-          </div>
-        )}
-        {(() => { const a = actions(i); return a.length ? (
-          <div className="mt-2.5 flex gap-1.5 pl-[18px]">
-            {a.map((b, k) => <button key={k} className={`btn btn-sm ${b.primary ? 'btn-primary flex-1' : 'btn-ghost'}`} disabled={move.isPending} onClick={b.on}><b.icon size={13} />{b.primary || a.length === 1 ? b.label : ''}</button>)}
-          </div>
-        ) : null; })()}
+  // ---- kartu kanban (terbuka penuh & berlabel) ----
+  const Card = ({ i }: { i: Item }) => (
+    <div className={`kanban-card tint ${TONE[stOf(i)]} rounded-xl border p-2.5 shadow-sm ${late(i) ? 'ring-2 ring-bad/50' : soon(i) ? 'ring-2 ring-warn/40' : ''}`}>
+      <button className="flex w-full items-start gap-1.5 text-left" onClick={() => setOpen(i.order_id)}>
+        <span className="truncate font-bold leading-snug">{namaSisi(i.nama_produk, i.sisi)}{i.jenis_harga === 'cutting' ? ` · ${CUT_SIZES[i.ukuran_cutting]}` : ''}</span>
+        {!mesin && <span className="ml-auto shrink-0 font-mono text-[10px] uppercase text-brand">{mName[i.mesin_id] || '–'}</span>}
+      </button>
+      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+        <button className="font-mono font-bold text-ink hover:text-brand" onClick={() => setOpen(i.order_id)}>{i.nomor}</button>
+        <span className="num">{nf(i.qty)} lbr{i.klik !== i.qty ? ` · ${nf(i.klik)} klik` : ''}</span>
+        {i.kertas_sendiri && <span className="rounded bg-warn/15 px-1 text-[9px] font-bold text-warn">KS</span>}
+        <span className="ml-auto"><JanjiBadge i={i} /></span>
       </div>
-    );
-  };
+      <div className="mt-2 grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-1 border-t border-line/70 pt-2 text-xs">
+        <span className="text-muted">Nama</span><span className="truncate font-semibold text-ink">{i.customer}</span>
+        <span className="text-muted">FO</span><span className="truncate text-ink">{i.fo || '–'}</span>
+        {i.desain && <><span className="text-muted">Sumber file</span><span className="flex items-center gap-1 truncate text-ink"><FileText size={12} className="shrink-0" />{i.desain}</span></>}
+        {i.keterangan && <><span className="text-muted">Jenis cetakan</span><span className="truncate text-ink">{i.keterangan}</span></>}
+      </div>
+      {i.catatan && <div className="mt-1.5 rounded bg-sunk px-1.5 py-1 text-xs text-ink">{i.catatan}</div>}
+      {i.status_produksi !== 'antrian' && i.operator && <div className="mt-1 text-[11px] text-muted">{i.status_produksi === 'selesai' ? 'Selesai oleh ' : 'Dikerjakan '}{i.operator}</div>}
+      {(() => { const a = actions(i); return a.length ? (
+        <div className="mt-2.5 flex gap-1.5">
+          {a.map((b, k) => <button key={k} className={`btn btn-sm ${b.primary ? 'btn-primary flex-1' : 'btn-ghost'}`} disabled={move.isPending} onClick={b.on}><b.icon size={13} />{b.primary || a.length === 1 ? b.label : ''}</button>)}
+        </div>
+      ) : null; })()}
+    </div>
+  );
 
   // ---- tabel ----
   const tableRows = base.filter((i) => !statusF || stOf(i) === statusF).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));

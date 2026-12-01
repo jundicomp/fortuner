@@ -13,6 +13,7 @@ export const MODULES: { key: string; label: string; group: string; ops: Op[]; to
   { key: 'fo', label: 'Front Office (buat order)', group: 'Transaksi', ops: ['lihat', 'tambah'] },
   { key: 'kasir.harga_manual', label: 'Ubah harga di Front Office', group: 'Transaksi', ops: ['ubah'], toggle: true },
   { key: 'kasir', label: 'Kasir (terima pembayaran)', group: 'Transaksi', ops: ['lihat', 'tambah'] },
+  { key: 'kasir.koreksi_metode', label: 'Koreksi metode bayar (TF ↔ Tunai)', group: 'Transaksi', ops: ['ubah'], toggle: true },
   { key: 'order', label: 'Order', group: 'Transaksi', ops: ['lihat', 'ubah', 'hapus', 'ekspor'] },
   { key: 'produksi', label: 'Produksi', group: 'Transaksi', ops: ['lihat', 'ubah'] },
   { key: 'piutang', label: 'Piutang', group: 'Keuangan', ops: ['lihat', 'ubah', 'ekspor'] },
@@ -69,10 +70,12 @@ export function defaultPermissions(role: Role): PermissionMap {
       set(['master.konsumen'], { lihat: true, tambah: true, ubah: true });
       set(['pembatalan'], { tambah: true });
       set(['deposit'], { lihat: true });
+      set(['kasir.koreksi_metode'], { ubah: true }); // FO boleh koreksi metode bayar
       break;
     case 'kasir':
       set(['dashboard', 'produksi', 'master.produk', 'master.konsumen'], view);
       set(['kasir', 'order', 'piutang', 'kas'], { lihat: true, tambah: true, ubah: true, ekspor: true });
+      set(['kasir.koreksi_metode'], { ubah: true });
       set(['pengeluaran.titip'], { lihat: true, tambah: true });
       set(['pembatalan'], { tambah: true });
       set(['deposit'], { lihat: true, tambah: true });

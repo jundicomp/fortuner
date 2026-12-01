@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, CloudOff, HandCoins, PackageCheck, Printer, ReceiptText, Undo2 } from 'lucide-react';
+import { Ban, CloudOff, HandCoins, PackageCheck, Pencil, Printer, ReceiptText, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { ErrorBox, Field } from '@/components/ui/Field';
@@ -12,7 +12,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { newClientId, posCache } from '@/lib/offline';
 import { useSettings } from '@/lib/queries';
 import { CUT_SIZES, namaSisi } from '@/lib/pricing';
-import { nf, rp, tgl, tglJam } from '@/lib/format';
+import { nf, rp, tgl, tglJam, ymd } from '@/lib/format';
 import type { OrderDetail } from '@/types';
 import { Money } from '@/components/ui/Money';
 import { noPendek, jenisLabel } from '@/lib/jenis';
@@ -39,6 +39,9 @@ export function OrderDetailModal({ orderId, onClose }: { orderId: string; onClos
   const [alasan, setAlasan] = useState('');
   const [payId, setPayId] = useState(() => newClientId('pmt'));
   const [rcpt, setRcpt] = useState<ReceiptData | null>(null);
+  const [editPay, setEditPay] = useState('');
+  const [editMethod, setEditMethod] = useState('');
+  const canKoreksi = can('kasir.koreksi_metode', 'ubah');
 
   const depSaldo = q.data?.deposit_saldo || 0;
   const methodList = [...(q.data?.payment_methods || []), ...(depSaldo > 0 ? [{ id: 'deposit', nama: `Deposit (saldo ${rp(depSaldo)})`, jenis: 'deposit' }] : [])];
@@ -60,6 +63,10 @@ export function OrderDetailModal({ orderId, onClose }: { orderId: string; onClos
   const keDeposit = useMutation({
     mutationFn: () => api<OrderDetail>('order.lebih_ke_deposit', { order_id: orderId }),
     onSuccess: (d) => { setData(d); invBatal(); after('Kelebihan bayar disimpan sebagai deposit'); },
+  });
+  const koreksi = useMutation({
+    mutationFn: (v: { payment_id: string; method_id: string }) => api<OrderDetail>('payment.metode', v),
+    onSuccess: (d) => { setData(d); setEditPay(''); after('Metode pembayaran dikoreksi'); },
   });
 
   const d = q.data;
@@ -184,13 +191,36 @@ export function OrderDetailModal({ orderId, onClose }: { orderId: string; onClos
             <h3 className="mb-2 text-sm font-bold">Pembayaran</h3>
             {!d.payments.length ? <p className="text-sm text-muted">Belum ada pembayaran.</p> : (
               <ul className="divide-y divide-line rounded-xl border border-line text-sm">
-                {sortPays(d.payments).map((p, i) => (
-                  <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-                    <span className="num w-5 text-muted">{i + 1}</span><span className="num">{tgl(p.tanggal)}</span><span className="font-semibold">{p.method_nama}</span>
-                    <span className="text-xs text-muted">{p.kasir_nama}{p.catatan ? ` · ${p.catatan}` : ''}</span><span className="num ml-auto font-bold">{rp(p.nominal)}</span>
-                    <button className="btn btn-sm" onClick={() => setRcpt(kwitansiOf(d, i))} title={`Kwitansi KW-${noPendek(o.nomor, o.customer_tipe)}-${i + 1}`}><ReceiptText size={14} />Kwitansi</button>
-                  </li>
-                ))}
+                {sortPays(d.payments).map((p, i) => {
+                  const dep = p.method_id === 'deposit';
+                  const editing = editPay === p.id;
+                  return (
+                    <li key={p.id} className="px-3 py-2">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="num w-5 text-muted">{i + 1}</span><span className="num">{tgl(p.tanggal)}</span><span className="font-semibold">{p.method_nama}</span>
+                        <span className="text-xs text-muted">{p.kasir_nama}{p.catatan ? ` · ${p.catatan}` : ''}</span><span className="num ml-auto font-bold">{rp(p.nominal)}</span>
+                        <button className="btn btn-sm" onClick={() => setRcpt(kwitansiOf(d, i))} title={`Kwitansi KW-${noPendek(o.nomor, o.customer_tipe)}-${i + 1}`}><ReceiptText size={14} />Kwitansi</button>
+                        {canKoreksi && !dep && <button className="btn btn-sm" onClick={() => { koreksi.reset(); setEditMethod(p.method_id); setEditPay(editing ? '' : p.id); }} title="Ganti metode pembayaran ini"><Pencil size={14} />Ubah metode</button>}
+                      </div>
+                      {editing && (
+                        <div className="mt-2 rounded-lg border border-brand/40 bg-brand/5 p-3">
+                          <div className="flex flex-wrap items-end gap-2">
+                            <Field label="Metode baru" className="min-w-[150px]">
+                              <select id="od-koreksi-metode" className="input" value={editMethod} onChange={(e) => setEditMethod(e.target.value)}>
+                                {(d.payment_methods || []).filter((m) => m.id !== 'deposit').map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
+                              </select>
+                            </Field>
+                            <button className="btn btn-primary btn-sm" disabled={!editMethod || editMethod === p.method_id || koreksi.isPending} onClick={() => koreksi.mutate({ payment_id: p.id, method_id: editMethod })}>Simpan koreksi</button>
+                            <button className="btn btn-sm" onClick={() => setEditPay('')}>Batal</button>
+                          </div>
+                          <p className="mt-1.5 text-xs text-muted">Hanya metode yang diubah; nominal <b>{rp(p.nominal)}</b> &amp; tanggal tetap. Tercatat di Log.</p>
+                          {p.tanggal !== ymd() && <p className="mt-1 text-xs text-warn">Pembayaran ini dari {tgl(p.tanggal)} — bila kas hari itu sudah ditutup, cek ulang rekap tutup kasnya.</p>}
+                          <ErrorBox error={koreksi.error} />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
