@@ -1,4 +1,4 @@
-import { CUT_KEYS, CUT_SIZES, type TierKey } from '@/lib/pricing';
+import { CUT_KEYS_R, CUT_KEYS_E, CUT_SIZES, type TierKey } from '@/lib/pricing';
 import { nf } from '@/lib/format';
 import type { JenisHarga, PriceRow } from '@/types';
 
@@ -47,18 +47,39 @@ export function PriceGrid({ jenis, vals, before, onChange, minQty = 26, idPrefix
   if (jenis === 'manual') return <p className="text-sm text-muted">Harga produk ini diisi CS saat transaksi.</p>;
   if (jenis === 'tetap') {
     return (
-      <div className="max-w-[220px]">
-        <div className="mb-1 text-xs font-semibold text-muted">Harga untuk semua konsumen</div>
-        <Cell k="rb" {...cp} />
+      <div className="max-w-[360px]">
+        <div className="mb-1 text-xs font-semibold text-muted">Satu harga per tipe konsumen</div>
+        <div className="grid grid-cols-2 gap-3">
+          {([['rb', 'Reseller'], ['eb', 'End user']] as [TierKey, string][]).map(([k, lbl]) => (
+            <div key={k}><div className="mb-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: 'rgb(120 100 220)' }}>{lbl}</div><Cell k={k} {...cp} /></div>
+          ))}
+        </div>
       </div>
     );
   }
   if (jenis === 'cutting') {
     return (
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {CUT_KEYS.map((k, i) => (
-          <div key={k}><div className="mb-1 text-xs font-semibold text-muted">{CUT_SIZES[i]}</div><Cell k={k} {...cp} /></div>
-        ))}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[320px] border-collapse text-[13px]">
+          <thead>
+            <tr>
+              <th className="w-[84px]" />
+              {CUT_SIZES.map((s, i) => (
+                <th key={s} className={`bg-brand px-2 py-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-white ${i === 0 ? 'rounded-tl-lg' : ''} ${i === CUT_SIZES.length - 1 ? 'rounded-tr-lg' : ''}`}>{s}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {([['r', CUT_KEYS_R], ['e', CUT_KEYS_E]] as ['r' | 'e', TierKey[]][]).map(([t, keys]) => (
+              <tr key={t}>
+                <td className="border border-line py-2 pl-2 pr-1 font-semibold" style={{ color: 'rgb(120 100 220)' }}>{t === 'r' ? 'Reseller' : 'End user'}</td>
+                {keys.map((k) => (
+                  <td key={k} className="border border-line px-1.5 py-1.5 align-top"><Cell k={k} {...cp} /></td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     );
   }
@@ -96,7 +117,7 @@ export function PriceGrid({ jenis, vals, before, onChange, minQty = 26, idPrefix
 export function priceSummary(jenis: JenisHarga, h?: PriceRow | null) {
   if (jenis === 'manual') return 'Manual';
   if (!h) return '';
-  if (jenis === 'tetap') return nf(h.rb);
-  if (jenis === 'cutting') return CUT_KEYS.map((k) => nf(h[k])).join(' / ');
+  if (jenis === 'tetap') return `R ${nf(h.rb)} · E ${nf(h.eb ?? h.rb)}`;
+  if (jenis === 'cutting') return `R ${CUT_KEYS_R.map((k) => nf(h[k])).join('/')} · E ${CUT_KEYS_E.map((k, i) => nf(h[k] ?? h[CUT_KEYS_R[i]])).join('/')}`;
   return `R ${nf(h.rb)} · E ${nf(h.eb ?? h.rb)}`;
 }

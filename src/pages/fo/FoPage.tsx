@@ -14,7 +14,7 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/auth/AuthContext';
 import { loadPos, newClientId, sync, useSync } from '@/lib/offline';
 import { commitNo, counterKey, formatNota, peekNo } from '@/lib/nota';
-import { CUT_SIZES, hargaBerlaku, hitungHarga, namaSisi, sisiLabel } from '@/lib/pricing';
+import { CUT_SIZES, effBanyak, hargaBerlaku, hitungHarga, namaSisi, sisiLabel } from '@/lib/pricing';
 import { nf, rp, tglJam, ymd } from '@/lib/format';
 import { priceSummary } from '@/pages/master/PriceGrid';
 import type { CustomerLite, JenisHarga, OrderDetail, PriceRow, Product } from '@/types';
@@ -93,7 +93,7 @@ export function FoPage() {
   }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const calc = (p: Product, qty: number, ukuran: number, t = tipe) =>
-    hitungHarga({ jenis: p.jenis_harga, harga: p.harga, tipe: t, qty, ukuran, minQtyBanyak: minQty });
+    hitungHarga({ jenis: p.jenis_harga, harga: p.harga, tipe: t, qty, ukuran, minQtyBanyak: effBanyak(p.min_banyak, minQty) });
   const sisiOf = (p?: Product) => (p?.jenis_harga === 'matriks' && Number(p.sisi) === 2 ? 2 : 1) as 1 | 2;
 
   // harga ulang semua item (kecuali manual) saat konsumen berganti

@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { useAuth } from '@/auth/AuthContext';
 import { useMachines, useSettings } from '@/lib/queries';
-import { CUT_SIZES, JENIS_HARGA, TIERS, hitungHarga, sisiLabel, type TierKey } from '@/lib/pricing';
+import { CUT_SIZES, JENIS_HARGA, TIERS, effBanyak, hitungHarga, sisiLabel, type TierKey } from '@/lib/pricing';
 import { nf, rp, tgl, tglJam, ymd } from '@/lib/format';
 import { PriceGrid, priceSummary } from './PriceGrid';
 import { RecipeTab, type Cost } from './RecipeTab';
@@ -107,17 +107,18 @@ function ProductModal({ product, onClose, minQty }: { product: Product; onClose:
   const [tab, setTab] = useState<'harga' | 'riwayat' | 'simulasi' | 'resep' | 'data'>('harga');
   const hist = useQuery({ queryKey: ['price-history', product.id], queryFn: () => api<PriceRow[]>('price.history', { product_id: product.id }) });
   const tabs = [['harga', 'Harga'], ['riwayat', 'Riwayat'], ['simulasi', 'Simulasi'], ...(product.jenis_harga !== 'manual' ? [['resep', 'Resep & HPP']] : []), ...(can('master.produk', 'ubah') ? [['data', 'Data produk']] : [])] as const;
+  const eff = effBanyak(product.min_banyak, minQty);
 
   return (
-    <Modal open onClose={onClose} size="lg" title={product.nama} subtitle={<>Kode <span className="font-mono">{product.kode}</span> · {JENIS_HARGA.find((j) => j.value === product.jenis_harga)?.label}{product.jenis_harga === 'matriks' ? ` · ${sisiLabel(product.sisi)}` : ''}</>}>
+    <Modal open onClose={onClose} size="lg" title={product.nama} subtitle={<>Kode <span className="font-mono">{product.kode}</span> · {JENIS_HARGA.find((j) => j.value === product.jenis_harga)?.label}{product.jenis_harga === 'matriks' ? ` · ${sisiLabel(product.sisi)}${eff !== minQty ? ` · banyak ≥ ${eff}` : ''}` : ''}</>}>
       <div className="-mt-1 mb-4 flex gap-1 overflow-x-auto border-b border-line">
         {tabs.map(([k, l]) => (
           <button key={k} onClick={() => setTab(k as typeof tab)} className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold ${tab === k ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'}`}>{l}</button>
         ))}
       </div>
-      {tab === 'harga' && <PriceTab product={product} minQty={minQty} />}
-      {tab === 'riwayat' && <HistoryTab rows={hist.data || []} loading={hist.isLoading} product={product} minQty={minQty} />}
-      {tab === 'simulasi' && <SimTab product={product} minQty={minQty} />}
+      {tab === 'harga' && <PriceTab product={product} minQty={eff} />}
+      {tab === 'riwayat' && <HistoryTab rows={hist.data || []} loading={hist.isLoading} product={product} minQty={eff} />}
+      {tab === 'simulasi' && <SimTab product={product} minQty={eff} />}
       {tab === 'resep' && <RecipeTab product={product} />}
       {tab === 'data' && <ProductForm product={product} onClose={onClose} minQty={minQty} embedded />}
     </Modal>
@@ -344,6 +345,12 @@ function ProductForm({ product, onClose, minQty, embedded }: { product?: Product
         <input id="prd-ks" type="checkbox" className="h-4 w-4 accent-[rgb(var(--brand))]" checked={ks} onChange={(e) => set('kertas_sendiri', e.target.checked)} />
         <b>Kertas sendiri</b><span className="text-xs text-muted">· jasa cetak saja, bahan kertas tidak dihitung</span>
       </label>
+      {p.jenis_harga === 'matriks' && (
+        <Field label="Ambang harga banyak" hint={`Qty mulai harga "banyak" khusus produk ini. Kosongkan untuk pakai default toko (${minQty}).`}>
+          <input id="prd-minbanyak" className="input num text-right" inputMode="numeric" value={p.min_banyak ? nf(p.min_banyak) : ''} placeholder={`default ${minQty}`}
+            onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, '')) || 0; set('min_banyak', n); }} />
+        </Field>
+      )}
       {embedded && (
         <Field label="Jasa / ongkos lain per unit (Rp)" hint="Ikut dihitung di modal (HPP taksiran) dan margin produk.">
           <input id="prd-jasa" className="input num text-right" inputMode="numeric" value={p.biaya_jasa ? nf(p.biaya_jasa) : ''} placeholder="0" onChange={(e) => set('biaya_jasa', Number(e.target.value.replace(/\D/g, '')) || 0)} />
@@ -410,7 +417,7 @@ function ProductForm({ product, onClose, minQty, embedded }: { product?: Product
           {p.jenis_harga !== 'manual' && lihat && (
             <div className="flex items-center justify-between rounded-xl bg-ink px-4 py-2.5 text-canvas"><span className="text-xs opacity-75">Modal per {satuan}</span><b className="num text-lg">Rp {nf(modal)}</b></div>
           )}
-          <PriceGrid jenis={p.jenis_harga as JenisHarga} vals={tiers} minQty={minQty} idPrefix="init" modal={lihat ? modal : null} marginMin={marginMin} onChange={(k, v) => setTiers((t) => ({ ...t, [k]: v }))} />
+          <PriceGrid jenis={p.jenis_harga as JenisHarga} vals={tiers} minQty={effBanyak(p.min_banyak, minQty)} idPrefix="init" modal={lihat ? modal : null} marginMin={marginMin} onChange={(k, v) => setTiers((t) => ({ ...t, [k]: v }))} />
           {p.jenis_harga !== 'manual' && lihat && modal > 0 && (
             <>
               <p className="text-[11px] text-muted">Angka kecil = laba kotor per {satuan} & % dari harga jual · <b className="text-ok">aman</b> · <b className="text-warn">tipis &lt; {marginMin}%</b> · <b className="text-bad">rugi</b></p>
@@ -427,8 +434,8 @@ function ProductForm({ product, onClose, minQty, embedded }: { product?: Product
 
 // ---------------- import excel ----------------
 // rb_bb & rs_bb hanya dipakai produk cutting (ukuran ke-2 dan ke-4)
-const PRICE_COLS: TierKey[] = ['rb', 'rs', 'eb', 'es', 'rb_bb', 'rs_bb'];
-const IMPORT_COLS = ['kode', 'nama', 'kategori', 'mesin', 'jenis_harga', 'sisi', 'satuan', 'aktif', 'kertas_sendiri', ...PRICE_COLS];
+const PRICE_COLS: TierKey[] = ['rb', 'rs', 'eb', 'es', 'rb_bb', 'rs_bb', 'eb_bb', 'es_bb'];
+const IMPORT_COLS = ['kode', 'nama', 'kategori', 'mesin', 'jenis_harga', 'sisi', 'satuan', 'aktif', 'kertas_sendiri', 'min_banyak', ...PRICE_COLS];
 
 function ImportModal({ onClose, products, mName }: { onClose: () => void; products: Product[]; mName: Record<string, string> }) {
   const qc = useQueryClient();
@@ -444,7 +451,7 @@ function ImportModal({ onClose, products, mName }: { onClose: () => void; produc
 
   const template = () => {
     const data = products.length
-      ? products.map((p) => { const o: Record<string, unknown> = { kode: p.kode, nama: p.nama, kategori: p.kategori, mesin: mName[p.mesin_id] || '', jenis_harga: p.jenis_harga, sisi: p.jenis_harga === 'matriks' ? (Number(p.sisi) === 2 ? 2 : 1) : '', satuan: p.satuan, aktif: p.aktif ? 'ya' : 'tidak', kertas_sendiri: p.kertas_sendiri ? 'ya' : 'tidak' }; PRICE_COLS.forEach((k) => (o[k] = p.harga?.[k] ?? '')); return o; })
+      ? products.map((p) => { const o: Record<string, unknown> = { kode: p.kode, nama: p.nama, kategori: p.kategori, mesin: mName[p.mesin_id] || '', jenis_harga: p.jenis_harga, sisi: p.jenis_harga === 'matriks' ? (Number(p.sisi) === 2 ? 2 : 1) : '', satuan: p.satuan, aktif: p.aktif ? 'ya' : 'tidak', kertas_sendiri: p.kertas_sendiri ? 'ya' : 'tidak', min_banyak: p.min_banyak || '' }; PRICE_COLS.forEach((k) => (o[k] = p.harga?.[k] ?? '')); return o; })
       : [Object.fromEntries(IMPORT_COLS.map((c) => [c, '']))];
     exportXlsx(data, `Template_Produk_${ymd()}.xlsx`, 'Produk', { title: '' }); // tanpa judul: file ini dibaca ulang saat import
   };

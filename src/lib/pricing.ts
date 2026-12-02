@@ -13,13 +13,22 @@ export const TIERS = [
 ] as const;
 export type TierKey = (typeof TIERS)[number]['key'];
 
-/** Untuk produk cutting, 4 kolom pertama dipakai sebagai harga per ukuran stiker. */
+/** Untuk produk cutting, kolom price_history dipakai sebagai harga per ukuran stiker.
+ * Reseller memakai 4 kolom pertama, End user 4 kolom terakhir. */
 export const CUT_SIZES = ['di atas 5 cm', '3,1 – 5 cm', '2 – 3 cm', 'di bawah 2 cm'] as const;
-export const CUT_KEYS: TierKey[] = ['rb', 'rb_bb', 'rs', 'rs_bb'];
+export const CUT_KEYS: TierKey[] = ['rb', 'rb_bb', 'rs', 'rs_bb']; // Reseller × 4 ukuran (kompat lama)
+export const CUT_KEYS_R: TierKey[] = ['rb', 'rb_bb', 'rs', 'rs_bb']; // Reseller × 4 ukuran
+export const CUT_KEYS_E: TierKey[] = ['eb', 'eb_bb', 'es', 'es_bb']; // End user × 4 ukuran
+
+/** Ambang "banyak" efektif per produk: pakai min_banyak bila diisi (≥2), selain itu default toko. */
+export const effBanyak = (minBanyak: unknown, def: number): number => {
+  const n = Number(minBanyak);
+  return Number.isFinite(n) && n >= 2 ? n : def;
+};
 
 export const JENIS_HARGA: { value: JenisHarga; label: string; hint: string }[] = [
   { value: 'matriks', label: 'Matriks 4 tier', hint: 'Reseller/End user × Banyak/Sedikit. Cetak 1 sisi dan 2 sisi (BB) dibuat sebagai produk terpisah.' },
-  { value: 'cutting', label: 'Cutting per ukuran', hint: '4 harga sesuai ukuran stiker' },
+  { value: 'cutting', label: 'Cutting per ukuran', hint: 'Reseller/End user × 4 ukuran stiker' },
   { value: 'tetap', label: 'Harga tetap', hint: 'Satu harga untuk semua konsumen' },
   { value: 'manual', label: 'Manual', hint: 'Harga diisi CS saat transaksi' },
 ];
@@ -40,10 +49,23 @@ export function hitungHarga(i: PriceInput): PriceResult {
   const h = i.harga;
   if (i.jenis === 'manual') return { harga: null, tier: null, label: 'Harga manual' };
   if (!h) return { harga: null, tier: null, label: 'Belum ada harga', peringatan: 'Produk ini belum punya harga yang berlaku.' };
-  if (i.jenis === 'tetap') return { harga: h.rb, tier: 'rb', label: 'Harga tetap' };
+  if (i.jenis === 'tetap') {
+    let k: TierKey = i.tipe === 'enduser' ? 'eb' : 'rb';
+    let tetapFallback = false;
+    if (i.tipe === 'enduser' && h[k] == null) { k = 'rb'; tetapFallback = true; }
+    return { harga: h[k], tier: k, label: `Harga tetap · ${i.tipe === 'enduser' ? 'End user' : 'Reseller'}`, peringatan: tetapFallback ? 'Harga end user kosong, memakai harga reseller.' : undefined };
+  }
   if (i.jenis === 'cutting') {
-    const k = CUT_KEYS[i.ukuran ?? 0];
-    return { harga: h[k], tier: k, label: `Cutting · ${CUT_SIZES[i.ukuran ?? 0]}` };
+    const idx = i.ukuran ?? 0;
+    let k = (i.tipe === 'enduser' ? CUT_KEYS_E : CUT_KEYS_R)[idx];
+    let cutFallback = false;
+    if (i.tipe === 'enduser' && h[k] == null) { k = CUT_KEYS_R[idx]; cutFallback = true; }
+    return {
+      harga: h[k],
+      tier: k,
+      label: `Cutting · ${i.tipe === 'enduser' ? 'End user' : 'Reseller'} · ${CUT_SIZES[idx]}`,
+      peringatan: cutFallback ? 'Harga end user kosong, memakai harga reseller.' : undefined,
+    };
   }
   const banyak = i.qty >= i.minQtyBanyak;
   let fallback = false;

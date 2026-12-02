@@ -8,7 +8,7 @@ import { sha256 } from './sha256';
 import type { Row } from './schema';
 import type { Env, Store } from './store';
 import { MODULES, defaultPermissions } from '../lib/modules';
-import { TIERS, hargaBerlaku, hitungHarga } from '../lib/pricing';
+import { TIERS, hargaBerlaku, hitungHarga, effBanyak } from '../lib/pricing';
 import type { PermissionMap, Role } from '../types';
 import { makeExt } from './ext';
 import { makeBatal, DEPOSIT } from './batal';
@@ -308,7 +308,7 @@ function createOrder(c: Ctx, p: any) {
     const sisi = jenis === 'matriks' && Number(prod!.sisi) === 2 ? 2 : 1; // 1 sisi / 2 sisi (BB) melekat di produk
     const ukuran = jenis === 'cutting' ? Math.max(0, Math.min(3, Math.round(Number(r.ukuran) || 0))) : 0;
     const prow = hargaBerlaku(prices.filter((x) => x.product_id === prod!.id) as any, tanggal) as any;
-    const calc = hitungHarga({ jenis: jenis as any, harga: prow, tipe, qty, sisi: sisi as 1 | 2, ukuran, minQtyBanyak: minQty });
+    const calc = hitungHarga({ jenis: jenis as any, harga: prow, tipe, qty, sisi: sisi as 1 | 2, ukuran, minQtyBanyak: effBanyak(prod!.min_banyak, minQty) });
     const clientPrice = Math.round(Number(r.harga_satuan));
     let harga = calc.harga;
     let manual = false;
@@ -749,7 +749,9 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
       return c.s.withLock(() => {
         if (c.s.all('products').some((x) => str(x.kode).toLowerCase() === str(r.kode).toLowerCase() && x.id !== r.id)) fail('VALIDATION', `Kode produk ${r.kode} sudah dipakai.`);
         const ks = bool(r.kertas_sendiri);
-        const data = { kode: str(r.kode), nama: str(r.nama), kategori: str(r.kategori), mesin_id: str(r.mesin_id), jenis_harga: r.jenis_harga, satuan: str(r.satuan) || 'lembar', aktif: r.aktif !== false, kertas_sendiri: ks, sisi: r.jenis_harga === 'matriks' && Number(r.sisi) === 2 ? 2 : 1, biaya_jasa: Math.max(0, Number(r.biaya_jasa) || 0) };
+        const mb = Math.round(Number(r.min_banyak) || 0); // 0/kosong = pakai ambang default toko
+        if (mb && mb < 2) fail('VALIDATION', 'Ambang "banyak" per produk harus angka ≥ 2 (atau kosong untuk pakai default).');
+        const data = { kode: str(r.kode), nama: str(r.nama), kategori: str(r.kategori), mesin_id: str(r.mesin_id), jenis_harga: r.jenis_harga, satuan: str(r.satuan) || 'lembar', aktif: r.aktif !== false, kertas_sendiri: ks, sisi: r.jenis_harga === 'matriks' && Number(r.sisi) === 2 ? 2 : 1, biaya_jasa: Math.max(0, Number(r.biaya_jasa) || 0), min_banyak: mb >= 2 ? mb : 0 };
         if (ks) c.s.all('recipes').filter((x) => x.product_id === r.id).forEach((x) => c.s.remove('recipes', 'id', str(x.id))); // upah print: tidak memakai bahan stok
         let row: Row;
         if (isNew) row = c.s.insert('products', { id: newId(c.env, 'prd'), ...data, ...stamp(c, true) });
@@ -956,7 +958,8 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
           // kolom sisi (1/2, "BB"); bila kosong, nama yang mengandung "BB" dianggap 2 sisi
           const sisiRaw = str(r.sisi).toLowerCase();
           const sisi = jenis === 'matriks' && (sisiRaw ? /^(2|bb|2 sisi|bolak)/.test(sisiRaw) : /(^|\s)bb(\s|$)/i.test(nama)) ? 2 : 1;
-          const data = { kode, nama, kategori: str(r.kategori), mesin_id: mesinId, jenis_harga: jenis, satuan: str(r.satuan) || 'lembar', aktif: r.aktif === undefined || r.aktif === '' ? true : bool(r.aktif), kertas_sendiri: ks, sisi };
+          const mbRaw = Math.round(Number(r.min_banyak) || 0); // kolom opsional "min_banyak" / "ambang banyak"
+          const data = { kode, nama, kategori: str(r.kategori), mesin_id: mesinId, jenis_harga: jenis, satuan: str(r.satuan) || 'lembar', aktif: r.aktif === undefined || r.aktif === '' ? true : bool(r.aktif), kertas_sendiri: ks, sisi, min_banyak: mbRaw >= 2 ? mbRaw : 0 };
           let prod = c.s.all('products').find((x) => str(x.kode).toLowerCase() === kode.toLowerCase());
           if (prod) { c.s.update('products', 'id', str(prod.id), { ...data, ...stamp(c, false) }); res.diperbarui++; }
           else { prod = c.s.insert('products', { id: newId(c.env, 'prd'), ...data, ...stamp(c, true) }); res.dibuat++; }
@@ -1163,7 +1166,7 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
           } else {
             const prow = hargaBerlaku(prices.filter((x) => x.product_id === prod.id) as any, tgl || today) as any;
             const sisi = jenis === 'matriks' && Number(prod.sisi) === 2 ? 2 : 1;
-            const calc = hitungHarga({ jenis: jenis as any, harga: prow, tipe, qty: qty || 1, sisi: sisi as 1 | 2, ukuran: 0, minQtyBanyak: minQty });
+            const calc = hitungHarga({ jenis: jenis as any, harga: prow, tipe, qty: qty || 1, sisi: sisi as 1 | 2, ukuran: 0, minQtyBanyak: effBanyak(prod.min_banyak, minQty) });
             if (calc.harga == null) { it.issue = it.issue || 'harga'; issues.push({ baris: r._baris, cell: 'Harga satuan', nilai: '', sebab: `${str(prod.nama)} belum punya harga berlaku — isi harga manual` }); }
             else { harga = calc.harga; auto = true; }
           }
@@ -1238,7 +1241,7 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
               const jenis = str(prod.jenis_harga);
               const sisi = jenis === 'matriks' && Number(prod.sisi) === 2 ? 2 : 1;
               const prow = hargaBerlaku(prices.filter((x) => x.product_id === prod.id) as any, tgl) as any;
-              const calc = hitungHarga({ jenis: jenis as any, harga: prow, tipe, qty, sisi: sisi as 1 | 2, ukuran: 0, minQtyBanyak: minQty });
+              const calc = hitungHarga({ jenis: jenis as any, harga: prow, tipe, qty, sisi: sisi as 1 | 2, ukuran: 0, minQtyBanyak: effBanyak(prod.min_banyak, minQty) });
               let harga = calc.harga; let manual = false;
               const cv = Math.round(Number(r.harga_satuan));
               if (jenis === 'manual' || bool(r.harga_manual)) { if (!(cv >= 0)) throw new Error(`item ${ii + 1}: isi harga`); harga = cv; manual = true; }

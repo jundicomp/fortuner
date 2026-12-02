@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.3.22",
+    "tanggal": "2026-12-02",
+    "catatan": [
+      "Produk & Harga: setiap produk kini punya 2 harga Reseller & End user untuk SEMUA jenis — termasuk Cutting (per ukuran cm) dan Harga tetap (mis. jepit seng/spiral). Jika harga End user dikosongkan, otomatis memakai harga Reseller.",
+      "Ambang \"banyak\" per produk: di form produk (jenis Matriks) ada kolom \"Ambang harga banyak\" — sebagian produk \"banyak\"-nya bukan 26 (mis. 100). Kosongkan untuk pakai default toko. Header kolom harga & simulasi ikut menyesuaikan.",
+      "Import/Template produk: tambah kolom min_banyak serta kolom harga End user untuk BB (eb_bb, es_bb) agar cutting End user ikut terbawa."
+    ]
+  },
+  {
     "version": "1.3.20",
     "tanggal": "2026-12-01",
     "catatan": [

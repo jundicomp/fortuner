@@ -59,6 +59,7 @@ export interface Product {
   kertas_sendiri?: boolean; // upah print: kertas dibawa konsumen, tidak memotong stok
   sisi?: number; // produk matriks: 1 = cetak 1 sisi, 2 = cetak 2 sisi (BB, 2 klik)
   biaya_jasa?: number; // jasa / ongkos lain per unit, ikut modal (HPP taksiran)
+  min_banyak?: number; // ambang "banyak" khusus produk ini (0/kosong = pakai default toko)
   harga?: PriceRow | null; // harga yang berlaku hari ini (diisi server)
   harga_berikutnya?: PriceRow | null; // harga terjadwal (bila ada)
 }
