@@ -8,7 +8,7 @@ import { sha256 } from './sha256';
 import type { Row } from './schema';
 import type { Env, Store } from './store';
 import { MODULES, defaultPermissions } from '../lib/modules';
-import { TIERS, hargaBerlaku, hitungHarga, effBanyak } from '../lib/pricing';
+import { TIERS, hargaBerlaku, hitungHarga, effBanyak, parseTingkat, stringifyTingkat } from '../lib/pricing';
 import type { PermissionMap, Role } from '../types';
 import { makeExt } from './ext';
 import { makeBatal, DEPOSIT } from './batal';
@@ -402,7 +402,8 @@ function productWithPrice(s: Store, p: Row, today: string, prices?: Row[]) {
   const rows = (prices || s.all('price_history')).filter((r) => r.product_id === p.id) as any[];
   const harga = hargaBerlaku(rows, today);
   const next = rows.filter((r) => r.berlaku_mulai > today).sort((a, b) => a.berlaku_mulai.localeCompare(b.berlaku_mulai))[0] || null;
-  return { ...p, harga, harga_berikutnya: next };
+  const withTk = (row: any) => (row ? { ...row, tingkat: parseTingkat(row.tingkat) } : row);
+  return { ...p, harga: withTk(harga), harga_berikutnya: withTk(next) };
 }
 
 // ---------------- Input Massal FO: pencocokan ke master ----------------
@@ -472,12 +473,29 @@ function splitBB(c: Ctx, base: Row, harga: Row, mulai: string, catatan: string):
 }
 
 /** Tambah harga baru untuk produk. Harga lama diberi tanggal akhir, tidak pernah dihapus. */
+/** Bangun data harga (8 kolom tier + kolom "tingkat") dari payload, sesuai jenis harga produk. */
+function tierDataFor(jenis: string, payload: any): Row {
+  const t = tiersFrom(payload);
+  if (jenis === 'matriks') BB_KEYS.forEach((k) => { t[k] = null; });
+  if (jenis === 'bertingkat') {
+    TIERS.forEach((tt) => { t[tt.key] = null; }); // produk bertingkat tidak memakai 8 kolom tier
+    const arr = parseTingkat(payload?.tingkat);
+    t.tingkat = arr.length && arr.some((x) => x.r != null || x.e != null) ? stringifyTingkat(arr) : '';
+  } else {
+    t.tingkat = ''; // jenis lain: kosongkan tangga
+  }
+  return t;
+}
+
 function addPrice(c: Ctx, productId: string, mulai: string, tiers: Row, catatan: string) {
   if (!isYmd(mulai)) fail('VALIDATION', 'Tanggal berlaku tidak valid.');
   const rows = c.s.all('price_history').filter((r) => r.product_id === productId).sort((a, b) => str(b.berlaku_mulai).localeCompare(str(a.berlaku_mulai)));
   const latest = rows[0];
   if (latest && mulai < str(latest.berlaku_mulai)) fail('VALIDATION', `Tanggal berlaku harus sama atau setelah harga terakhir (${latest.berlaku_mulai}).`);
-  if (Object.values(tiers).every((v) => v == null)) fail('VALIDATION', 'Isi minimal satu harga.');
+  const adaTier = TIERS.some((t) => tiers[t.key] != null);
+  const tk = str(tiers.tingkat).trim();
+  const adaTingkat = tk !== '' && tk !== '[]';
+  if (!adaTier && !adaTingkat) fail('VALIDATION', 'Isi minimal satu harga.');
   if (latest && mulai === str(latest.berlaku_mulai)) {
     // koreksi harga di tanggal yang sama: perbarui baris itu
     return { row: c.s.update('price_history', 'id', str(latest.id), { ...tiers, catatan: catatan || str(latest.catatan), ...stamp(c, false) }), koreksi: true, sebelum: latest };
@@ -745,7 +763,7 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
       need(c, 'master.produk', isNew ? 'tambah' : 'ubah');
       if (!str(r.kode)) fail('VALIDATION', 'Kode produk wajib diisi.');
       if (!str(r.nama)) fail('VALIDATION', 'Nama produk wajib diisi.');
-      if (!['matriks', 'cutting', 'tetap', 'manual'].includes(r.jenis_harga)) fail('VALIDATION', 'Pilih jenis harga.');
+      if (!['matriks', 'bertingkat', 'cutting', 'tetap', 'manual'].includes(r.jenis_harga)) fail('VALIDATION', 'Pilih jenis harga.');
       return c.s.withLock(() => {
         if (c.s.all('products').some((x) => str(x.kode).toLowerCase() === str(r.kode).toLowerCase() && x.id !== r.id)) fail('VALIDATION', `Kode produk ${r.kode} sudah dipakai.`);
         const ks = bool(r.kertas_sendiri);
@@ -757,9 +775,9 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
         if (isNew) row = c.s.insert('products', { id: newId(c.env, 'prd'), ...data, ...stamp(c, true) });
         else row = c.s.update('products', 'id', r.id, { ...data, ...stamp(c, false) }) || fail('NOT_FOUND', 'Produk tidak ditemukan.');
         if (isNew && p.harga && data.jenis_harga !== 'manual') {
-          const t = tiersFrom(p.harga);
-          if (data.jenis_harga === 'matriks') BB_KEYS.forEach((k) => { t[k] = null; });
-          if (Object.values(t).some((v) => v != null)) addPrice(c, str(row.id), str(p.harga.berlaku_mulai) || c.env.today(), t, 'Harga awal');
+          const t = tierDataFor(data.jenis_harga, p.harga);
+          const ada = TIERS.some((tt) => t[tt.key] != null) || str(t.tingkat).trim() !== '';
+          if (ada) addPrice(c, str(row.id), str(p.harga.berlaku_mulai) || c.env.today(), t, 'Harga awal');
         }
         log(c, isNew ? 'tambah' : 'ubah', 'products', str(row.id), `${isNew ? 'Menambah' : 'Mengubah'} produk ${data.kode} ${data.nama}`);
         return productWithPrice(c.s, row, c.env.today());
@@ -792,7 +810,7 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
     auth: true,
     fn: (c, p) => {
       need(c, 'master.produk');
-      return c.s.all('price_history').filter((r) => r.product_id === p.product_id).sort((a, b) => str(b.berlaku_mulai).localeCompare(str(a.berlaku_mulai)));
+      return c.s.all('price_history').filter((r) => r.product_id === p.product_id).sort((a, b) => str(b.berlaku_mulai).localeCompare(str(a.berlaku_mulai))).map((r) => ({ ...r, tingkat: parseTingkat(r.tingkat) }));
     },
   },
   'price.add': {
@@ -802,8 +820,12 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
       const prod = c.s.all('products').find((x) => x.id === p.product_id) || fail('NOT_FOUND', 'Produk tidak ditemukan.');
       return c.s.withLock(() => {
         const mulai = str(p.berlaku_mulai) || c.env.today();
-        const t = tiersFrom(p);
-        if ((prod as Row).jenis_harga === 'matriks') BB_KEYS.forEach((k) => { t[k] = null; }); // 2 sisi = produk tersendiri
+        const jenis = str((prod as Row).jenis_harga);
+        if (jenis === 'bertingkat') {
+          const arr = parseTingkat(p.tingkat);
+          if (!arr.length || arr.every((x) => x.r == null && x.e == null)) fail('VALIDATION', 'Isi minimal satu tingkat harga (Reseller/End user).');
+        }
+        const t = tierDataFor(jenis, p);
         const res = addPrice(c, str(p.product_id), mulai, t, str(p.catatan));
         log(c, res.koreksi ? 'koreksi_harga' : 'harga_baru', 'price_history', str(res.row!.id),
           `${res.koreksi ? 'Koreksi' : 'Harga baru'} ${(prod as Row).nama} berlaku ${mulai}${pctLabel(res.sebelum, res.row)}`, str(p.catatan));
@@ -945,7 +967,7 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
         rows.forEach((r, i) => {
           const kode = str(r.kode), nama = str(r.nama);
           if (!kode || !nama) { res.dilewati.push(`Baris ${i + 2}: kode/nama kosong`); return; }
-          const jenis = ['matriks', 'cutting', 'tetap', 'manual'].includes(str(r.jenis_harga)) ? str(r.jenis_harga) : 'matriks';
+          const jenis = ['matriks', 'bertingkat', 'cutting', 'tetap', 'manual'].includes(str(r.jenis_harga)) ? str(r.jenis_harga) : 'matriks';
           let mesinId = '';
           const mesinNama = str(r.mesin);
           if (mesinNama) {

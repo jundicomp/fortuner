@@ -1,6 +1,7 @@
-import { CUT_KEYS_R, CUT_KEYS_E, CUT_SIZES, type TierKey } from '@/lib/pricing';
+import { CUT_KEYS_R, CUT_KEYS_E, CUT_SIZES, parseTingkat, type TierKey, type Tingkat } from '@/lib/pricing';
 import { nf } from '@/lib/format';
 import type { JenisHarga, PriceRow } from '@/types';
+import { X } from 'lucide-react';
 
 type Vals = Partial<Record<TierKey, number | null>>;
 
@@ -40,11 +41,67 @@ function Cell({ k, vals, before, onChange, idPrefix, modal, marginMin }: { k: Ti
   );
 }
 
+const RE = 'rgb(120 100 220)';
+
+/** Satu tangga harga bertingkat: input mulai-qty + harga Reseller & End user, atau tampilan baca-saja. */
+function Ladder({ tiers, onChange, modal, marginMin }: { tiers: Tingkat[]; onChange?: (next: Tingkat[]) => void; modal?: number | null; marginMin?: number }) {
+  const list = parseTingkat(tiers);
+  if (!onChange) {
+    if (!list.length) return <p className="text-sm text-bad">Belum ada tangga harga.</p>;
+    return (
+      <div className="flex flex-col gap-1">
+        {list.map((t, i) => {
+          const next = list[i + 1];
+          const rentang = next ? (t.q === 0 ? `< ${nf(next.q)}` : `${nf(t.q)} – ${nf(next.q - 1)}`) : `≥ ${nf(t.q || 1)}`;
+          return (
+            <div key={i} className="flex items-center justify-between gap-3 border-b border-line py-1.5 text-[13px] last:border-0">
+              <span className="font-semibold" style={{ width: 96 }}>{rentang}</span>
+              <span className="num flex-1 text-right" style={{ color: RE }}>R {t.r == null ? '–' : nf(t.r)}</span>
+              <span className="num flex-1 text-right" style={{ color: RE }}>E {t.e == null ? '–' : nf(t.e)}</span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  const rows = list.length ? list : [{ q: 0, r: null, e: null }];
+  const setRow = (i: number, patch: Partial<Tingkat>) => onChange(rows.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+  const add = () => { const lastQ = rows[rows.length - 1]?.q || 0; onChange([...rows, { q: lastQ + (lastQ === 0 ? 25 : lastQ), r: null, e: null }]); };
+  const del = (i: number) => onChange(rows.filter((_, j) => j !== i));
+  const numIn = (v: number | null, on: (n: number | null) => void, ph = '–') => (
+    <input className="input num px-2 py-1.5 text-right font-bold" inputMode="numeric" value={v == null ? '' : nf(v)} placeholder={ph}
+      onChange={(e) => { const s = e.target.value.replace(/[^\d]/g, ''); on(s === '' ? null : Number(s)); }} />
+  );
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-[92px_1fr_1fr_26px] gap-2 px-1 text-[10px] font-bold uppercase tracking-wider text-muted">
+        <span>Mulai qty</span><span style={{ color: RE }}>Reseller</span><span style={{ color: RE }}>End user</span><span />
+      </div>
+      {rows.map((t, i) => (
+        <div key={i} className="grid grid-cols-[92px_1fr_1fr_26px] items-start gap-2">
+          <div>
+            {i === 0
+              ? <div className="input flex items-center justify-center bg-sunk px-2 py-1.5 text-xs text-muted" title="Tingkat terkecil, mulai dari qty 1">dari 1</div>
+              : <input className="input num px-2 py-1.5 text-center font-bold" inputMode="numeric" value={t.q ? nf(t.q) : ''} placeholder="qty"
+                  onChange={(e) => { const s = e.target.value.replace(/[^\d]/g, ''); setRow(i, { q: s === '' ? 0 : Number(s) }); }} />}
+          </div>
+          <div>{numIn(t.r, (n) => setRow(i, { r: n }))}<Laba harga={t.r} modal={modal} marginMin={marginMin} /></div>
+          <div>{numIn(t.e, (n) => setRow(i, { e: n }))}<Laba harga={t.e} modal={modal} marginMin={marginMin} /></div>
+          {i === 0 ? <span /> : <button type="button" className="mt-2 text-muted hover:text-bad" aria-label="Hapus tingkat" onClick={() => del(i)}><X size={15} /></button>}
+        </div>
+      ))}
+      <button type="button" className="self-start text-xs font-bold text-brand" onClick={add}>+ tambah tingkat</button>
+      <p className="text-[11px] text-muted">Tingkat terkecil berlaku dari qty 1. Isi "Mulai qty" tiap tingkat berikutnya (mis. 25, 100, 1000). Harga End user kosong → otomatis pakai Reseller.</p>
+    </div>
+  );
+}
+
 /** Tampilan/isian harga sesuai jenis harga produk. `modal` = modal per unit untuk menampilkan laba kotor. */
-export function PriceGrid({ jenis, vals, before, onChange, minQty = 26, idPrefix = 'price', sisi, modal, marginMin }: { jenis: JenisHarga; vals: Vals | PriceRow; before?: Vals | PriceRow | null; onChange?: (k: TierKey, v: number | null) => void; minQty?: number; idPrefix?: string; sisi?: number } & Cost) {
+export function PriceGrid({ jenis, vals, before, onChange, tingkat, onTingkat, minQty = 26, idPrefix = 'price', sisi, modal, marginMin }: { jenis: JenisHarga; vals: Vals | PriceRow; before?: Vals | PriceRow | null; onChange?: (k: TierKey, v: number | null) => void; tingkat?: Tingkat[] | unknown; onTingkat?: (next: Tingkat[]) => void; minQty?: number; idPrefix?: string; sisi?: number } & Cost) {
   const V = vals as Vals, B = before as Vals | null | undefined;
   const cp = { vals: V, before: B, onChange, idPrefix, modal, marginMin };
   if (jenis === 'manual') return <p className="text-sm text-muted">Harga produk ini diisi CS saat transaksi.</p>;
+  if (jenis === 'bertingkat') return <Ladder tiers={parseTingkat(tingkat)} onChange={onTingkat} modal={modal} marginMin={marginMin} />;
   if (jenis === 'tetap') {
     return (
       <div className="max-w-[360px]">
@@ -118,6 +175,12 @@ export function priceSummary(jenis: JenisHarga, h?: PriceRow | null) {
   if (jenis === 'manual') return 'Manual';
   if (!h) return '';
   if (jenis === 'tetap') return `R ${nf(h.rb)} · E ${nf(h.eb ?? h.rb)}`;
+  if (jenis === 'bertingkat') {
+    const t = parseTingkat(h.tingkat);
+    if (!t.length) return '';
+    const first = t[0], last = t[t.length - 1];
+    return `${t.length} tingkat · R ${nf(first.r)}${t.length > 1 ? `→${nf(last.r)}` : ''}`;
+  }
   if (jenis === 'cutting') return `R ${CUT_KEYS_R.map((k) => nf(h[k])).join('/')} · E ${CUT_KEYS_E.map((k, i) => nf(h[k] ?? h[CUT_KEYS_R[i]])).join('/')}`;
   return `R ${nf(h.rb)} · E ${nf(h.eb ?? h.rb)}`;
 }

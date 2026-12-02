@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { useAuth } from '@/auth/AuthContext';
 import { useMachines, useSettings } from '@/lib/queries';
-import { CUT_SIZES, JENIS_HARGA, TIERS, effBanyak, hitungHarga, sisiLabel, type TierKey } from '@/lib/pricing';
+import { CUT_SIZES, JENIS_HARGA, TIERS, effBanyak, hitungHarga, parseTingkat, sisiLabel, type TierKey, type Tingkat } from '@/lib/pricing';
 import { nf, rp, tgl, tglJam, ymd } from '@/lib/format';
 import { PriceGrid, priceSummary } from './PriceGrid';
 import { RecipeTab, type Cost } from './RecipeTab';
@@ -129,9 +129,9 @@ function PriceTab({ product, minQty }: { product: Product; minQty: number }) {
   const { can } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
-  const [form, setForm] = useState<{ mulai: string; tiers: Tiers; catatan: string } | null>(null);
+  const [form, setForm] = useState<{ mulai: string; tiers: Tiers; tingkat: Tingkat[]; catatan: string } | null>(null);
   const add = useMutation({
-    mutationFn: () => api('price.add', { product_id: product.id, berlaku_mulai: form!.mulai, catatan: form!.catatan, ...form!.tiers }),
+    mutationFn: () => api('price.add', { product_id: product.id, berlaku_mulai: form!.mulai, catatan: form!.catatan, ...form!.tiers, tingkat: form!.tingkat }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['products'] }); qc.invalidateQueries({ queryKey: ['price-history', product.id] });
       toast(form!.mulai > ymd() ? `Harga baru dijadwalkan mulai ${tgl(form!.mulai)}` : 'Harga baru berlaku');
@@ -155,16 +155,16 @@ function PriceTab({ product, minQty }: { product: Product; minQty: number }) {
           {product.harga && <span className="text-xs text-muted">sejak {tgl(product.harga.berlaku_mulai)}{product.harga.catatan ? ` · ${product.harga.catatan}` : ''}</span>}
         </div>
         {modal != null && modal > 0 && <div className="mb-2 flex items-center justify-between rounded-xl bg-ink px-4 py-2 text-canvas"><span className="text-xs opacity-75">Modal per {product.satuan || 'lembar'} (bahan + klik + jasa)</span><b className="num">Rp {nf(modal)}</b></div>}
-        {product.harga ? <PriceGrid jenis={product.jenis_harga} vals={product.harga} minQty={minQty} sisi={product.jenis_harga === "matriks" ? product.sisi || 1 : undefined} modal={modal} marginMin={marginMin} /> : <p className="text-sm text-bad">Belum ada harga yang berlaku.</p>}
+        {product.harga ? <PriceGrid jenis={product.jenis_harga} vals={product.harga} tingkat={product.harga.tingkat} minQty={minQty} sisi={product.jenis_harga === "matriks" ? product.sisi || 1 : undefined} modal={modal} marginMin={marginMin} /> : <p className="text-sm text-bad">Belum ada harga yang berlaku.</p>}
       </section>
       {product.harga_berikutnya && (
         <section className="rounded-xl border border-warn/30 bg-warn/5 p-4">
           <div className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold text-warn"><CalendarClock size={16} />Terjadwal mulai {tgl(product.harga_berikutnya.berlaku_mulai)}</div>
-          <PriceGrid jenis={product.jenis_harga} vals={product.harga_berikutnya} before={product.harga} minQty={minQty} modal={modal} marginMin={marginMin} />
+          <PriceGrid jenis={product.jenis_harga} vals={product.harga_berikutnya} before={product.harga} tingkat={product.harga_berikutnya.tingkat} minQty={minQty} modal={modal} marginMin={marginMin} />
         </section>
       )}
       {can('master.produk', 'ubah') && !form && (
-        <button className="btn btn-primary self-start" onClick={() => { add.reset(); setForm({ mulai: product.harga_berikutnya?.berlaku_mulai || ymd(), tiers: pickTiers(base), catatan: '' }); }}><Plus size={16} />Harga baru / kenaikan harga</button>
+        <button className="btn btn-primary self-start" onClick={() => { add.reset(); setForm({ mulai: product.harga_berikutnya?.berlaku_mulai || ymd(), tiers: pickTiers(base), tingkat: parseTingkat(base?.tingkat), catatan: '' }); }}><Plus size={16} />Harga baru / kenaikan harga</button>
       )}
       {form && (
         <section className="rounded-xl border border-brand/40 bg-brand/5 p-4">
@@ -177,8 +177,8 @@ function PriceTab({ product, minQty }: { product: Product; minQty: number }) {
             </Field>
             <Field label="Catatan / alasan"><input id="price-catatan" className="input" value={form.catatan} placeholder="mis. kenaikan harga kertas" onChange={(e) => setForm({ ...form, catatan: e.target.value })} /></Field>
           </div>
-          <PriceGrid jenis={product.jenis_harga} vals={form.tiers} before={base} minQty={minQty} idPrefix="new" sisi={product.jenis_harga === "matriks" ? product.sisi || 1 : undefined} modal={modal} marginMin={marginMin} onChange={(k, v) => setForm({ ...form, tiers: { ...form.tiers, [k]: v } })} />
-          <p className="mt-3 text-xs text-muted">Persentase dibanding harga {product.harga_berikutnya ? 'terjadwal' : 'saat ini'}. Kosongkan sel bila tier itu tidak dipakai.</p>
+          <PriceGrid jenis={product.jenis_harga} vals={form.tiers} before={base} tingkat={form.tingkat} onTingkat={(t) => setForm({ ...form, tingkat: t })} minQty={minQty} idPrefix="new" sisi={product.jenis_harga === "matriks" ? product.sisi || 1 : undefined} modal={modal} marginMin={marginMin} onChange={(k, v) => setForm({ ...form, tiers: { ...form.tiers, [k]: v } })} />
+          {product.jenis_harga !== 'bertingkat' && <p className="mt-3 text-xs text-muted">Persentase dibanding harga {product.harga_berikutnya ? 'terjadwal' : 'saat ini'}. Kosongkan sel bila tier itu tidak dipakai.</p>}
           <div className="mt-3"><ErrorBox error={add.error} /></div>
           <div className="mt-3 flex justify-end gap-2">
             <button className="btn" onClick={() => setForm(null)}>Batal</button>
@@ -206,7 +206,7 @@ function HistoryTab({ rows, loading, product, minQty }: { rows: PriceRow[]; load
               {r.catatan && <span className="text-xs text-muted">· {r.catatan}</span>}
               <span className="ml-auto text-[11px] text-muted">dibuat {tglJam(r.created_at)}</span>
             </div>
-            <PriceGrid jenis={product.jenis_harga} vals={r} before={rows[i + 1]} minQty={minQty} />
+            <PriceGrid jenis={product.jenis_harga} vals={r} before={rows[i + 1]} tingkat={r.tingkat} minQty={minQty} />
           </li>
         );
       })}
@@ -285,6 +285,7 @@ function ProductForm({ product, onClose, minQty, embedded }: { product?: Product
   const meta = useStockMeta(!product);
   const [p, setP] = useState<Partial<Product>>(product || { jenis_harga: 'matriks', satuan: 'lembar', aktif: true, kode: '', nama: '', kategori: '', mesin_id: '', sisi: 1, biaya_jasa: 0 });
   const [tiers, setTiers] = useState<Tiers>({});
+  const [tingkat, setTingkat] = useState<Tingkat[]>([]);
   const [lines, setLines] = useState<Line[]>([{ material_id: '', qty: '1' }]);
   const set = (k: keyof Product, v: unknown) => setP((x) => ({ ...x, [k]: v }));
   const activeMachines = (machines.data || []).filter((m) => m.aktif || m.id === p.mesin_id);
@@ -303,7 +304,7 @@ function ProductForm({ product, onClose, minQty, embedded }: { product?: Product
 
   const save = useMutation({
     mutationFn: async () => {
-      const row = await api<Product>('products.save', { product: p, harga: product ? undefined : { ...tiers, berlaku_mulai: ymd() } });
+      const row = await api<Product>('products.save', { product: p, harga: product ? undefined : { ...tiers, tingkat, berlaku_mulai: ymd() } });
       if (!product && usedLines.length) await api('recipe.save', { product_id: row.id, lines: usedLines.map((l) => ({ material_id: l.material_id, qty: Number(l.qty.replace(',', '.')), per: 'unit' })) });
       return row;
     },
@@ -417,7 +418,7 @@ function ProductForm({ product, onClose, minQty, embedded }: { product?: Product
           {p.jenis_harga !== 'manual' && lihat && (
             <div className="flex items-center justify-between rounded-xl bg-ink px-4 py-2.5 text-canvas"><span className="text-xs opacity-75">Modal per {satuan}</span><b className="num text-lg">Rp {nf(modal)}</b></div>
           )}
-          <PriceGrid jenis={p.jenis_harga as JenisHarga} vals={tiers} minQty={effBanyak(p.min_banyak, minQty)} idPrefix="init" modal={lihat ? modal : null} marginMin={marginMin} onChange={(k, v) => setTiers((t) => ({ ...t, [k]: v }))} />
+          <PriceGrid jenis={p.jenis_harga as JenisHarga} vals={tiers} tingkat={tingkat} onTingkat={setTingkat} minQty={effBanyak(p.min_banyak, minQty)} idPrefix="init" modal={lihat ? modal : null} marginMin={marginMin} onChange={(k, v) => setTiers((t) => ({ ...t, [k]: v }))} />
           {p.jenis_harga !== 'manual' && lihat && modal > 0 && (
             <>
               <p className="text-[11px] text-muted">Angka kecil = laba kotor per {satuan} & % dari harga jual · <b className="text-ok">aman</b> · <b className="text-warn">tipis &lt; {marginMin}%</b> · <b className="text-bad">rugi</b></p>

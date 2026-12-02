@@ -28,10 +28,35 @@ export const effBanyak = (minBanyak: unknown, def: number): number => {
 
 export const JENIS_HARGA: { value: JenisHarga; label: string; hint: string }[] = [
   { value: 'matriks', label: 'Matriks 4 tier', hint: 'Reseller/End user × Banyak/Sedikit. Cetak 1 sisi dan 2 sisi (BB) dibuat sebagai produk terpisah.' },
+  { value: 'bertingkat', label: 'Bertingkat (tangga jumlah)', hint: 'Reseller/End user × tangga jumlah bebas (mis. laminating: <25 / ≥25 / ≥100 / ≥1000).' },
   { value: 'cutting', label: 'Cutting per ukuran', hint: 'Reseller/End user × 4 ukuran stiker' },
   { value: 'tetap', label: 'Harga tetap', hint: 'Satu harga untuk semua konsumen' },
   { value: 'manual', label: 'Manual', hint: 'Harga diisi CS saat transaksi' },
 ];
+
+/** Satu anak tangga harga bertingkat: mulai dari qty `q`, dengan harga reseller `r` & end user `e`. */
+export interface Tingkat { q: number; r: number | null; e: number | null }
+
+/** Baca kolom "tingkat" (string JSON di sheet atau array yang sudah terurai) jadi array tangga. */
+export function parseTingkat(raw: unknown): Tingkat[] {
+  let a: unknown = raw;
+  if (typeof raw === 'string') { const s = raw.trim(); if (!s) return []; try { a = JSON.parse(s); } catch { return []; } }
+  if (!Array.isArray(a)) return [];
+  return a
+    .map((t) => ({ q: Math.max(0, Math.round(Number((t as Tingkat)?.q) || 0)), r: numOrNull((t as Tingkat)?.r), e: numOrNull((t as Tingkat)?.e) }))
+    .sort((x, y) => x.q - y.q);
+}
+export const stringifyTingkat = (arr: Tingkat[]): string => JSON.stringify(parseTingkat(arr));
+const numOrNull = (v: unknown): number | null => { const n = Number(v); return Number.isFinite(n) && String(v).trim() !== '' ? n : null; };
+
+/** Pilih anak tangga untuk suatu qty: tangga dengan q terbesar yang ≤ qty. */
+export function pilihTingkat(tiers: Tingkat[], qty: number): { tier: Tingkat; next?: Tingkat } | null {
+  if (!tiers.length) return null;
+  const s = parseTingkat(tiers);
+  let idx = 0;
+  for (let k = 0; k < s.length; k++) if (qty >= s[k].q) idx = k;
+  return { tier: s[idx], next: s[idx + 1] };
+}
 
 export interface PriceInput {
   jenis: JenisHarga;
@@ -54,6 +79,16 @@ export function hitungHarga(i: PriceInput): PriceResult {
     let tetapFallback = false;
     if (i.tipe === 'enduser' && h[k] == null) { k = 'rb'; tetapFallback = true; }
     return { harga: h[k], tier: k, label: `Harga tetap · ${i.tipe === 'enduser' ? 'End user' : 'Reseller'}`, peringatan: tetapFallback ? 'Harga end user kosong, memakai harga reseller.' : undefined };
+  }
+  if (i.jenis === 'bertingkat') {
+    const pick = pilihTingkat(parseTingkat((h as any).tingkat), i.qty);
+    if (!pick) return { harga: null, tier: null, label: 'Belum ada harga', peringatan: 'Tangga harga produk ini belum diisi.' };
+    const { tier, next } = pick;
+    let val = i.tipe === 'enduser' ? tier.e : tier.r;
+    let fb = false;
+    if (i.tipe === 'enduser' && val == null) { val = tier.r; fb = true; }
+    const rentang = next ? `${tier.q === 0 ? `< ${next.q}` : `${tier.q}–${next.q - 1}`}` : `≥ ${tier.q || 1}`;
+    return { harga: val, tier: null, label: `${i.tipe === 'enduser' ? 'End user' : 'Reseller'} · ${rentang}`, peringatan: fb ? 'Harga end user kosong, memakai harga reseller.' : undefined };
   }
   if (i.jenis === 'cutting') {
     const idx = i.ukuran ?? 0;

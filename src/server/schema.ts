@@ -31,7 +31,7 @@ export const SCHEMA: Record<string, TableSchema> = {
   product_categories: { id: 's', nama: 's', aktif: 'b', ...audit },
   price_history: {
     id: 's', product_id: 's', berlaku_mulai: 's', berlaku_sampai: 's',
-    rb: 'n', rb_bb: 'n', rs: 'n', rs_bb: 'n', eb: 'n', eb_bb: 'n', es: 'n', es_bb: 'n', catatan: 's', ...audit,
+    rb: 'n', rb_bb: 'n', rs: 'n', rs_bb: 'n', eb: 'n', eb_bb: 'n', es: 'n', es_bb: 'n', tingkat: 's', catatan: 's', ...audit,
   },
   cost_history: { id: 's', product_id: 's', berlaku_mulai: 's', harga_beli: 'n', supplier_id: 's', sumber: 's', ...audit },
   customers: { id: 's', kode: 's', nama: 's', percetakan: 's', telp: 's', tipe: 's', kode_jenis: 's', alamat: 's', catatan: 's', aktif: 'b', ...audit },

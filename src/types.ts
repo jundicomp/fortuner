@@ -33,7 +33,7 @@ export interface Session {
   expired_at: string;
 }
 
-export type JenisHarga = 'matriks' | 'cutting' | 'tetap' | 'manual';
+export type JenisHarga = 'matriks' | 'bertingkat' | 'cutting' | 'tetap' | 'manual';
 
 export interface PriceRow {
   id: string;
@@ -42,6 +42,7 @@ export interface PriceRow {
   berlaku_sampai: string; // "" = masih berlaku
   rb: number | null; rb_bb: number | null; rs: number | null; rs_bb: number | null;
   eb: number | null; eb_bb: number | null; es: number | null; es_bb: number | null;
+  tingkat?: unknown; // produk bertingkat: array {q,r,e} (JSON string di sheet, array setelah diurai server)
   catatan: string;
   created_by?: string;
   created_at?: string;

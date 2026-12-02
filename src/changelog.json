@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.23",
+    "tanggal": "2026-12-02",
+    "catatan": [
+      "Jenis harga baru: \"Bertingkat (tangga jumlah)\" untuk produk seperti laminating — harga turun bertingkat sesuai jumlah (mis. <25 / ≥25 / ≥100 / ≥1000), masing-masing punya harga Reseller & End user. Jumlah tingkat bebas lewat tombol \"+ tambah tingkat\".",
+      "Tangga harga ikut model riwayat bertanggal seperti harga lain (tidak pernah menimpa — nota lama tetap memakai tangga harga saat itu). Simulasi & FO otomatis memilih tingkat sesuai jumlah; End user kosong otomatis pakai Reseller."
+    ]
+  },
+  {
     "version": "1.3.22",
     "tanggal": "2026-12-02",
     "catatan": [
