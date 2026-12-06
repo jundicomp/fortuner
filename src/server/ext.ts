@@ -415,7 +415,9 @@ export function makeExt(h: Helpers) {
     });
     c.s.all('bill_payments').forEach((b) => add(str(b.tanggal), 'BAYAR HUTANG', 'hutang', str(b.keterangan) || 'Pembayaran hutang supplier', [{ akun: '2100', d: num(b.nominal), k: 0 }, { akun: kas(b.method_id), d: 0, k: num(b.nominal) }]));
     // ---- pendapatan & pengeluaran lain (manual) ----
-    c.s.all('cash_entries').forEach((e) => {
+    let cashEntries: Row[] = [];
+    try { cashEntries = c.s.all('cash_entries'); } catch { /* sheet belum dibuat (setup belum dijalankan) — abaikan */ }
+    cashEntries.forEach((e) => {
       if (bool(e.deleted) || !num(e.nominal)) return;
       const v = num(e.nominal), ket = str(e.keterangan) || str(e.kategori) || (str(e.jenis) === 'masuk' ? 'Pendapatan lain' : 'Pengeluaran lain');
       if (str(e.jenis) === 'masuk') add(str(e.tanggal), str(e.nomor) || 'PENDAPATAN LAIN', 'kas lain', ket, [{ akun: kas(e.method_id), d: v, k: 0 }, { akun: '4900', d: 0, k: v }]);

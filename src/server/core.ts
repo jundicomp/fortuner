@@ -1965,7 +1965,9 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
       const methods = Object.fromEntries(c.s.all('payment_methods').map((m) => [str(m.id), str(m.nama)]));
       const users = Object.fromEntries(c.s.all('users').map((u) => [str(u.id), str(u.nama)]));
       const jenis = str(p.jenis);
-      return c.s.all('cash_entries')
+      let entries: Row[] = [];
+      try { entries = c.s.all('cash_entries'); } catch { return []; } // sheet belum dibuat (setup belum dijalankan)
+      return entries
         .filter((e) => !bool(e.deleted) && (!jenis || str(e.jenis) === jenis))
         .map((e) => ({ id: str(e.id), nomor: str(e.nomor), tanggal: str(e.tanggal), jenis: str(e.jenis), kategori: str(e.kategori), keterangan: str(e.keterangan), nominal: Number(e.nominal || 0), method_id: str(e.method_id), method_nama: methods[str(e.method_id)] || '–', non_beban: bool(e.non_beban), oleh: users[str(e.created_by)] || '', created_at: str(e.created_at) }))
         .sort((a, b) => (a.tanggal === b.tanggal ? (a.created_at < b.created_at ? 1 : -1) : (a.tanggal < b.tanggal ? 1 : -1)));

@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.29",
+    "tanggal": "2026-12-06",
+    "catatan": [
+      "Perbaikan: dropdown Kas/Bank pada form Pendapatan & Pengeluaran Lain kosong bila sheet cash_entries belum dibuat. Kini pembacaan cash_entries aman — saldo kas/bank & buku besar tidak lagi terganggu walau setup() belum dijalankan.",
+      "Catatan: tetap jalankan setup() sekali agar fitur Pendapatan & Pengeluaran Lain bisa menyimpan data."
+    ]
+  },
+  {
     "version": "1.3.28",
     "tanggal": "2026-12-06",
     "catatan": [
