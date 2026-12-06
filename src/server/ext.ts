@@ -1051,6 +1051,39 @@ export function makeExt(h: Helpers) {
       },
     },
 
+    /** Histori setoran kasir. Owner/keuangan: semua kasir. Kasir: hanya miliknya (dengan kolom debet/kredit). */
+    'setoran.histori': {
+      auth: true,
+      fn: (c: ExtCtx, p: any) => {
+        need(c, 'kas');
+        const semua = can(c, 'pindah_dana');
+        const me = str(c.user?.id);
+        const users = userNames(c);
+        const from = str(p.from), to = str(p.to);
+        const inR = (t: unknown) => (!from || str(t) >= from) && (!to || str(t) <= to);
+        // Nomor urut stabil per tanggal-buat setoran.
+        const seq: Record<string, string> = {};
+        [...c.s.all('cash_handovers')].sort((a, b) => str(a.created_at).localeCompare(str(b.created_at))).forEach((h, i) => { seq[str(h.id)] = `ST-${String(i + 1).padStart(4, '0')}`; });
+        const ST: Record<string, string> = { menunggu: 'Menunggu', diterima: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' };
+        const rows = c.s.all('cash_handovers')
+          .filter((h) => (semua || str(h.kasir_id) === me) && inR(h.tanggal))
+          .map((h) => {
+            const st = str(h.status), v = num(h.nominal);
+            const aktif = st === 'menunggu' || st === 'diterima'; // uang keluar dari laci (kredit)
+            const balik = st === 'ditolak' || st === 'dibatalkan'; // uang kembali ke laci (debet)
+            return {
+              id: str(h.id), nomor: seq[str(h.id)] || '', tanggal: str(h.tanggal), waktu: str(h.created_at), kasir_id: str(h.kasir_id), kasir_nama: users[str(h.kasir_id)] || '',
+              nominal: v, tujuan: KAS_OWNER, status: st, status_label: ST[st] || st,
+              diputus_oleh: users[str(h.diputus_oleh)] || '', diputus_at: str(h.diputus_at), catatan: str(h.catatan), catatan_owner: str(h.catatan_owner),
+              debet: balik ? v : 0, kredit: aktif ? v : 0,
+            };
+          })
+          .sort((a, b) => str(b.waktu).localeCompare(str(a.waktu)));
+        const sum = (f: (r: typeof rows[number]) => boolean) => rows.filter(f).reduce((a, r) => a + r.nominal, 0);
+        return { semua, me, rows, menunggu: sum((r) => r.status === 'menunggu'), disetujui: sum((r) => r.status === 'diterima'), ditolak: sum((r) => r.status === 'ditolak' || r.status === 'dibatalkan'), total: rows.reduce((a, r) => a + r.nominal, 0) };
+      },
+    },
+
     // ---------- pindah dana & rekonsiliasi ----------
     'fund.list': {
       auth: true,
