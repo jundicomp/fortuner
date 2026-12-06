@@ -20,7 +20,7 @@ interface Ringkas {
   hpp?: number; laba_kotor?: number; omzet_ber_hpp?: number; cakupan_hpp?: number; biaya_operasional?: number;
 }
 interface Produk { product_id: string; nama: string; qty: number; klik: number; omzet: number; nota: number; hpp?: number; hpp_lengkap?: boolean; laba?: number }
-interface Cs { id: string; nama: string; omzet: number; nota: number; klik: number }
+interface Cs { id: string; nama: string; omzet: number; nota: number; file: number; klik: number }
 interface Mesin { id: string; nama: string; omzet: number; item: number; klik: number }
 interface Metode { id: string; nama: string; jenis: string; masuk: number; transaksi: number }
 interface Konsumen { id: string; nama: string; tipe: string; omzet: number; nota: number; sisa: number }
@@ -78,7 +78,7 @@ export function LaporanPage() {
       { name: 'Ringkasan', rows: ring, moneyRow: (r) => !/jumlah nota|klik|cakupan/i.test(String(r.Pos)) },
       { name: 'Harian', money: ['Omzet', 'Uang masuk'], rows: d.harian.map((x) => ({ Tanggal: x.tanggal, Nota: x.nota, Omzet: x.omzet, 'Uang masuk': x.masuk })) },
       { name: 'Produk', money: ['Omzet', 'HPP', 'Laba'], rows: d.per_produk.map((x) => ({ Produk: x.nama, Nota: x.nota, Qty: x.qty, Klik: x.klik, Omzet: x.omzet, ...(d.can_laba ? { HPP: x.hpp, Laba: x.laba, 'HPP lengkap': x.hpp_lengkap ? 'ya' : 'tidak' } : {}) })) },
-      { name: 'CS', money: ['Omzet'], rows: d.per_cs.map((x) => ({ CS: x.nama, Nota: x.nota, Klik: x.klik, Omzet: x.omzet })) },
+      { name: 'CS', money: ['Omzet'], rows: d.per_cs.map((x) => ({ CS: x.nama, Nota: x.nota, File: x.file, Klik: x.klik, Omzet: x.omzet })) },
       { name: 'Mesin', money: ['Omzet'], rows: d.per_mesin.map((x) => ({ Mesin: x.nama, Item: x.item, Klik: x.klik, Omzet: x.omzet })) },
       { name: 'Metode bayar', money: ['Masuk'], rows: d.per_metode.map((x) => ({ Metode: x.nama, Jenis: x.jenis, Transaksi: x.transaksi, Masuk: x.masuk })) },
       { name: 'Konsumen', money: ['Omzet', 'Sisa piutang'], rows: d.per_konsumen.map((x) => ({ Konsumen: x.nama, Jenis: jenisLabel(x.tipe), Nota: x.nota, Omzet: x.omzet, 'Sisa piutang': x.sisa })) },
@@ -223,6 +223,7 @@ function Rincian({ tab, d, loading }: { tab: string; d: Report; loading: boolean
     const cols: ColumnDef<Cs, any>[] = [
       { accessorKey: 'nama', header: 'CS / FO', cell: (c) => <span className="font-semibold">{c.getValue()}</span> },
       { accessorKey: 'nota', header: 'Nota', meta: right },
+      { accessorKey: 'file', header: 'File', meta: { ...right }, cell: (c) => <span className="num">{nf(c.getValue())}</span> },
       { accessorKey: 'klik', header: 'Klik', meta: right, cell: money },
       { accessorKey: 'omzet', header: 'Omzet', meta: { ...right, money: true }, cell: (c) => <b className="num">{nf(c.getValue())}</b> },
       { id: 'rata', accessorFn: (x) => (x.nota ? x.omzet / x.nota : 0), header: 'Rata-rata nota', meta: { align: 'right', money: true }, cell: money },

@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.24",
+    "tanggal": "2026-12-06",
+    "catatan": [
+      "FO: perbaikan tampilan daftar produk — produk Cutting/Bertingkat tidak lagi mendesak nama produk (harga ditampilkan ringkas sebagai label, harga asli tetap muncul setelah pilih ukuran/jumlah).",
+      "Laporan CS/FO: tambah kolom \"File\" = jumlah item di nota/SPK yang dibuat FO tsb, terakumulasi sepanjang periode filter (untuk ukur kinerja FO)."
+    ]
+  },
+  {
     "version": "1.3.23",
     "tanggal": "2026-12-02",
     "catatan": [

@@ -461,5 +461,11 @@ function PriceChips({ p }: { p: Product }) {
       <span className="tag-r">R {nf(h.rb)}</span><span className="tag-e">E {nf(h.eb ?? h.rb)}</span>
     </span>
   );
+  if (p.jenis_harga === 'tetap') return (
+    <span className="flex gap-1"><span className="tag-r">R {nf(h.rb)}</span><span className="tag-e">E {nf(h.eb ?? h.rb)}</span></span>
+  );
+  // cutting & bertingkat: harga tergantung ukuran/jumlah → tampil ringkas di dropdown, bukan semua angka
+  if (p.jenis_harga === 'cutting') return <span className="pill pill-mute !text-ink whitespace-nowrap" title={priceSummary('cutting', h)}>per ukuran</span>;
+  if (p.jenis_harga === 'bertingkat') return <span className="pill pill-mute !text-ink whitespace-nowrap" title={priceSummary('bertingkat', h)}>bertingkat</span>;
   return <span className="num text-xs font-semibold text-ink">{priceSummary(p.jenis_harga, h)}</span>;
 }

@@ -2007,9 +2007,11 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
       const groupSum = <T extends string>(rows: Row[], key: (r: Row) => T, val: (r: Row) => number) => {
         const m: Record<string, number> = {}; rows.forEach((r) => { const k = key(r); m[k] = (m[k] || 0) + val(r); }); return m;
       };
+      const csOf = (orderId: string) => str(orders.find((o) => o.id === orderId)?.cs_id);
       const perCs = Object.entries(groupSum(orders, (o) => str(o.cs_id), (o) => Number(o.total))).map(([id, v]) => ({
         id, nama: str(users[id]) || '–', omzet: v, nota: orders.filter((o) => o.cs_id === id).length,
-        klik: items.filter((i) => orders.find((o) => o.id === i.order_id)?.cs_id === id).reduce((a, i) => a + Number(i.klik || 0), 0),
+        file: items.filter((i) => csOf(str(i.order_id)) === id).length, // jumlah file = jumlah item di nota/SPK FO ini
+        klik: items.filter((i) => csOf(str(i.order_id)) === id).reduce((a, i) => a + Number(i.klik || 0), 0),
       }));
       const perMesin = Object.entries(groupSum(items, (i) => str(i.mesin_id), (i) => Number(i.subtotal))).map(([id, v]) => ({
         id, nama: str(machines[id]) || '–', omzet: v, item: items.filter((i) => i.mesin_id === id).length, klik: items.filter((i) => i.mesin_id === id).reduce((a, i) => a + Number(i.klik || 0), 0),
