@@ -3,6 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, KeyRound, Plus, RefreshCw, Save, Trash2 } 
 import { useEffect, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '@/components/table/DataTable';
+import { DateRangeFilter, rangeFor, periodeLabel, type DateRange } from '@/components/table/DateRangeFilter';
 import { ErrorBox, Field, PageHeader } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
@@ -22,12 +23,15 @@ const numIn = (s: string) => Number(String(s).replace(/[^\d]/g, '')) || 0;
 /** Pengganti sheet "Rekap" (bagian kasir & setor) dan "Kas Kecil". */
 export function KasPage() {
   const [tab, setTab] = useState<'tutup' | 'setoran' | 'kecil'>('tutup');
+  const [sel, setSel] = useState<KasSaldo | null>(null);
   const st = useSetoran();
   const nPending = (st.data?.rows || []).filter((r) => r.status === 'menunggu').length;
   return (
     <>
       <PageHeader title="Kas" desc="Tutup kasir harian: cocokkan uang di laci dengan sistem dan mutasi bank. Kas kecil: catat uang keluar-masuk untuk keperluan harian." />
-      <KasCards className="mb-4" />
+      <p className="mb-2 text-xs text-muted">Klik kartu kas/bank/laci untuk melihat histori mutasinya.</p>
+      <KasCards className="mb-4" onCard={setSel} />
+      {sel && <KasMutasiModal card={sel} onClose={() => setSel(null)} />}
       <div className="mb-4 flex gap-2">
         {([['tutup', 'Tutup kasir'], ['setoran', 'Setoran ke owner'], ['kecil', 'Kas kecil']] as const).map(([k, l]) => (
           <button key={k} id={`kas-tab-${k}`} className={`chip ${tab === k ? 'border-ink bg-ink text-canvas' : 'hover:border-muted'}`} onClick={() => setTab(k)}>{l}{k === 'setoran' && nPending > 0 && <span className="ml-1.5 rounded-full bg-brand px-1.5 text-[10px] font-bold text-white">{nPending}</span>}</button>
@@ -35,6 +39,30 @@ export function KasPage() {
       </div>
       {tab === 'tutup' ? <TutupKasir /> : tab === 'setoran' ? <SetoranTab /> : <KasKecil />}
     </>
+  );
+}
+
+interface MutasiRow { tanggal: string; ref: string; sumber: string; keterangan: string; masuk: number; keluar: number; saldo: number }
+/** Histori mutasi satu kartu kas/bank/laci (saldo akhir = angka di kartu). */
+function KasMutasiModal({ card, onClose }: { card: KasSaldo; onClose: () => void }) {
+  const [range, setRange] = useState<DateRange>(() => rangeFor('bulan_ini'));
+  const q = useQuery({ queryKey: ['kas-mutasi', card.id, range.from, range.to], queryFn: () => api<{ rows: MutasiRow[]; saldo_awal: number; saldo_akhir: number }>('kas.mutasi', { id: card.id, from: range.from, to: range.to }) });
+  const rows = q.data?.rows || [];
+  const cols: ColumnDef<MutasiRow, any>[] = [
+    { accessorKey: 'tanggal', header: 'Tanggal', cell: (c) => <span className="num whitespace-nowrap">{tgl(c.getValue())}</span> },
+    { accessorKey: 'keterangan', header: 'Keterangan', cell: (c) => <span>{c.getValue()}{c.row.original.ref ? <span className="block text-[11px] text-muted">{c.row.original.ref}{c.row.original.sumber ? ` · ${c.row.original.sumber}` : ''}</span> : null}</span> },
+    { accessorKey: 'masuk', header: 'Masuk', meta: { align: 'right', money: true, total: true }, cell: (c) => (c.getValue() ? <span className="text-ok">{nf(c.getValue())}</span> : '') },
+    { accessorKey: 'keluar', header: 'Keluar', meta: { align: 'right', money: true, total: true }, cell: (c) => (c.getValue() ? <span className="text-bad">{nf(c.getValue())}</span> : '') },
+    { accessorKey: 'saldo', header: 'Saldo', meta: { align: 'right', money: true }, cell: (c) => <b className={`num ${c.getValue() < 0 ? 'text-bad' : ''}`}>{nf(c.getValue())}</b> },
+  ];
+  return (
+    <Modal open onClose={onClose} size="lg" title={`Histori · ${card.nama}`}
+      subtitle={<>{periodeLabel(range.from, range.to)} · saldo akhir <b className={(q.data?.saldo_akhir ?? card.saldo) < 0 ? 'text-bad' : 'text-ink'}>{rp(q.data?.saldo_akhir ?? card.saldo)}</b></>}>
+      <DataTable<MutasiRow> data={rows} loading={q.isLoading} columns={cols} title={`Mutasi_${card.nama}`} storageKey="kas-mutasi" dateField="tanggal" initialSort={[{ id: 'tanggal', desc: true }]}
+        canExport exportSubtitle={`${card.nama} · ${periodeLabel(range.from, range.to)}`} searchPlaceholder="Cari keterangan, ref…" emptyText="Belum ada mutasi pada periode ini."
+        toolbar={<DateRangeFilter value={range} onChange={setRange} id="kas-mutasi-range" />} />
+      <p className="mt-2 text-[11px] text-muted">Saldo awal periode {rp(q.data?.saldo_awal ?? 0)}. Saldo akhir tabel = angka di kartu (sumber: buku besar).</p>
+    </Modal>
   );
 }
 

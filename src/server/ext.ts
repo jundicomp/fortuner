@@ -42,6 +42,7 @@ const debitNormal = (t: Account['tipe']) => t === 'aset' || t === 'hpp' || t ===
 
 export const BASE_ACCOUNTS: Account[] = [
   { kode: '1110', nama: 'Kas kecil', tipe: 'aset' },
+  { kode: '1150', nama: 'Setoran dalam perjalanan (amplop)', tipe: 'aset' },
   { kode: '1200', nama: 'Piutang usaha', tipe: 'aset' },
   { kode: '1300', nama: 'Persediaan bahan', tipe: 'aset' },
   { kode: '1400', nama: 'Aset tetap & peralatan', tipe: 'aset' },
@@ -459,8 +460,12 @@ export function makeExt(h: Helpers) {
       if (num(f.biaya_admin)) add(str(f.tanggal), 'PINDAH DANA', 'pindah dana', `Biaya admin: ${ket}`, [{ akun: '6920', d: num(f.biaya_admin), k: 0 }, { akun: acc(f.dari), d: 0, k: num(f.biaya_admin) }]);
     });
     c.s.all('cash_handovers').forEach((h) => {
-      if (str(h.status) !== 'diterima' || !tunai) return;
-      add(str(h.tanggal), 'SETORAN', 'setoran', `Setoran laci ${laciName(uNames[str(h.kasir_id)] || '')} ke owner`, [{ akun: kas(tunai.id), d: num(h.nominal), k: 0 }, { akun: laci(h.kasir_id), d: 0, k: num(h.nominal) }]);
+      if (!tunai) return;
+      const st = str(h.status), v = num(h.nominal), nm = laciName(uNames[str(h.kasir_id)] || '');
+      // Setoran menunggu/diterima: uang keluar dari laci → "amplop" (1150). Ditolak/dibatalkan: tidak ada posting (uang tetap di laci).
+      if (st === 'menunggu' || st === 'diterima') add(str(h.tanggal), 'SETORAN', 'setoran', `Setoran laci ${nm} → amplop`, [{ akun: '1150', d: v, k: 0 }, { akun: laci(h.kasir_id), d: 0, k: v }]);
+      // Diterima: amplop → kas owner (baru menambah kas tujuan saat disetujui).
+      if (st === 'diterima') add(str(h.diputus_at ? str(h.diputus_at).slice(0, 10) : h.tanggal), 'SETORAN', 'setoran', `Setoran ${nm} diterima owner`, [{ akun: kas(tunai.id), d: v, k: 0 }, { akun: '1150', d: 0, k: v }]);
     });
     c.s.all('reconciliations').forEach((r) => {
       const sel = num(r.selisih);
@@ -1015,6 +1020,36 @@ export function makeExt(h: Helpers) {
         return kasVisible(c, kasList(c, today(c)));
       },
     },
+    /** Histori mutasi satu kartu kas/bank/laci (klik kartu di halaman Kas). Saldo akhir = saldo kartu. */
+    'kas.mutasi': {
+      auth: true,
+      fn: (c: ExtCtx, p: any) => {
+        need(c, 'kas');
+        const id = str(p.id);
+        const me = str(c.user?.id);
+        // Kasir tanpa "Pindah dana" hanya boleh lihat laci sendiri, kas kecil, atau kas besar/bank (bukan laci kasir lain).
+        if (!can(c, 'pindah_dana') && id.startsWith(LACI) && id.slice(LACI.length) !== me) fail('FORBIDDEN', 'Anda hanya bisa melihat histori laci sendiri.');
+        const { accounts, entries } = buildJournal(c);
+        const tunai = c.s.all('payment_methods').find((m) => m.jenis === 'tunai');
+        const akun = id === KAS_KECIL ? '1110' : id.startsWith(LACI) ? `1100:${str(tunai?.id)}:${id.slice(LACI.length)}` : `1100:${id}`;
+        const acc = accounts[akun];
+        const nama = acc?.nama || 'Kas';
+        const to = isYmd(str(p.to)) ? str(p.to) : today(c);
+        const from = isYmd(str(p.from)) ? str(p.from) : '';
+        let awal = 0;
+        const rows: Row[] = [];
+        entries.forEach((e) => e.lines.forEach((l) => {
+          if (l.akun !== akun || e.tanggal > to) return;
+          const delta = num(l.d) - num(l.k); // akun aset: debit = masuk
+          if (from && e.tanggal < from) { awal += delta; return; }
+          rows.push({ tanggal: e.tanggal, ref: e.ref, sumber: e.sumber, keterangan: e.keterangan, masuk: num(l.d), keluar: num(l.k), delta });
+        }));
+        rows.sort((a, b) => (str(a.tanggal) === str(b.tanggal) ? 0 : str(a.tanggal) < str(b.tanggal) ? -1 : 1));
+        let saldo = awal;
+        rows.forEach((r) => { saldo += num(r.delta); r.saldo = saldo; });
+        return { id, nama, from, to, saldo_awal: awal, saldo_akhir: saldo, rows: rows.reverse() };
+      },
+    },
 
     // ---------- pindah dana & rekonsiliasi ----------
     'fund.list': {
@@ -1102,8 +1137,9 @@ export function makeExt(h: Helpers) {
         checkPassword(c, p.password);
         const me = str(c.user?.id);
         return c.s.withLock(() => {
-          if (c.s.all('cash_handovers').some((h) => h.kasir_id === me && h.status === 'menunggu')) fail('VALIDATION', 'Masih ada setoran yang menunggu persetujuan. Tunggu diputuskan atau batalkan dulu.');
+          // Boleh setor walau setoran sebelumnya belum di-approve (owner kadang rapel). Setoran menunggu sudah mengurangi saldo laci.
           const laciSaya = kasList(c, today(c)).find((a) => a.jenis === 'laci' && a.user_id === me);
+          if (laciSaya && nominal > laciSaya.saldo) fail('VALIDATION', `Jumlah setoran melebihi saldo laci (Rp ${fmt(laciSaya.saldo)}).`);
           const row = c.s.insert('cash_handovers', { id: newId(c.env, 'st'), tanggal: today(c), kasir_id: me, nominal, saldo_laci: laciSaya?.saldo || 0, catatan: str(p.catatan).slice(0, 300), status: 'menunggu', diputus_oleh: '', diputus_at: '', catatan_owner: '', ...stamp(c, true) });
           log(c, 'setoran', 'cash_handovers', str(row.id), `Setoran laci Rp ${nominal.toLocaleString('id-ID')} (saldo laci ${num(laciSaya?.saldo).toLocaleString('id-ID')}) menunggu persetujuan`);
           emit(c, { tipe: 'setoran_baru', judul: `${str(c.user?.nama)} mengirim setoran Rp ${fmt(nominal)}`, detail: 'Menunggu persetujuan' + (str(p.catatan) ? ` · "${str(p.catatan)}"` : ''), nominal, scope: 'setoran', target: me, tindakan: 'setoran', ref_tabel: 'cash_handovers', ref_id: str(row.id) });

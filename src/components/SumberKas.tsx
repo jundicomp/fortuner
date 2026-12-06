@@ -51,7 +51,7 @@ function styleOf(m: KasSaldo) {
 }
 
 /** Deretan kartu saldo berwarna (Tunai + tiap rekening bank). */
-export function KasCards({ className = '' }: { className?: string }) {
+export function KasCards({ className = '', onCard }: { className?: string; onCard?: (m: KasSaldo) => void }) {
   const q = useKasSaldo();
   const { user } = useAuth();
   const all = (q.data || []).filter((m) => m.jenis !== 'edc');
@@ -63,13 +63,15 @@ export function KasCards({ className = '' }: { className?: string }) {
   if (!all.length) return null;
   return (
     <div className={className}>
-      <KasGrid list={list} />
+      <KasGrid list={list} onCard={onCard} />
       {rekan.length > 0 && (
         <section className="mt-3 rounded-xl border border-dashed border-emerald-400/70 bg-emerald-50/40 p-3 dark:bg-emerald-500/5" aria-label="Laci kasir lain">
           <div className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300"><Users size={13} />Laci rekan kasir · hanya lihat</div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {rekan.map((m) => (
-              <div key={m.id} className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-surface px-3 py-2 dark:border-emerald-500/30">
+              <div key={m.id} role={onCard ? 'button' : undefined} tabIndex={onCard ? 0 : undefined} onClick={onCard ? () => onCard(m) : undefined}
+                onKeyDown={onCard ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCard(m); } } : undefined}
+                className={`flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-surface px-3 py-2 dark:border-emerald-500/30 ${onCard ? 'cursor-pointer transition hover:shadow-md' : ''}`}>
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"><Inbox size={16} /></span>
                 <span className="min-w-0"><span className="block truncate text-xs font-semibold text-muted">{m.nama}</span><b className={`num block text-base ${m.saldo < 0 ? 'text-bad' : ''}`}>Rp {nf(m.saldo)}</b></span>
               </div>
@@ -81,13 +83,16 @@ export function KasCards({ className = '' }: { className?: string }) {
   );
 }
 
-function KasGrid({ list, className = '' }: { list: KasSaldo[]; className?: string }) {
+function KasGrid({ list, className = '', onCard }: { list: KasSaldo[]; className?: string; onCard?: (m: KasSaldo) => void }) {
   return (
     <section className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${list.length > 6 ? 'lg:grid-cols-4' : list.length > 5 ? 'lg:grid-cols-6' : list.length > 2 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} ${className}`} aria-label="Saldo kas & rekening">
       {list.map((m) => {
         const s = styleOf(m);
         return (
-          <div key={m.id} className="relative overflow-hidden rounded-xl p-3.5 text-white shadow-sm" style={{ background: s.bg }}>
+          <div key={m.id} role={onCard ? 'button' : undefined} tabIndex={onCard ? 0 : undefined}
+            onClick={onCard ? () => onCard(m) : undefined}
+            onKeyDown={onCard ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCard(m); } } : undefined}
+            className={`relative overflow-hidden rounded-xl p-3.5 text-white shadow-sm ${onCard ? 'cursor-pointer transition hover:brightness-110 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-white/60' : ''}`} style={{ background: s.bg }}>
             <s.Icon size={64} className="pointer-events-none absolute -bottom-3 -right-2 opacity-15" aria-hidden />
             <div className="flex items-center gap-2">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/20" style={s.accent ? { color: s.accent } : undefined}><s.Icon size={17} /></span>

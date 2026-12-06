@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.3.30",
+    "tanggal": "2026-12-06",
+    "catatan": [
+      "Kas: klik kartu kas/bank/laci → tampil histori mutasi (tabel lengkap: cari, filter tanggal, paginasi, export Excel). Saldo akhir tabel = angka di kartu (sumber buku besar).",
+      "Setoran kasir dirombak: begitu disetor, uang langsung keluar dari saldo laci (masuk pos \"Setoran dalam perjalanan / amplop\"), dan kas tujuan BARU bertambah saat setoran disetujui owner.",
+      "Kasir boleh menyetor walau setoran sebelumnya belum disetujui (owner sering rapel ambil uang). Jumlah setoran dibatasi tidak melebihi saldo laci.",
+      "Setoran ditolak/dibatalkan: uang otomatis kembali ke laci (tidak ada pencatatan)."
+    ]
+  },
+  {
     "version": "1.3.29",
     "tanggal": "2026-12-06",
     "catatan": [
