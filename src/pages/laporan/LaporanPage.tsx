@@ -4,15 +4,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Download, Info, Lock } from 'lucide-react';
+import { ChevronRight, Download, Info, Lock } from 'lucide-react';
 import { DataTable } from '@/components/table/DataTable';
+import { Modal } from '@/components/ui/Modal';
 import { DateRangeFilter, periodeLabel, rangeFor, type DateRange } from '@/components/table/DateRangeFilter';
 import { exportBook } from '@/components/table/exportXlsx';
 import { TrendBars } from '@/components/TrendBars';
 import { ErrorBox, PageHeader } from '@/components/ui/Field';
 import { useAuth } from '@/auth/AuthContext';
 import { api } from '@/lib/api';
-import { addDays, nf, rp, tgl, ymd } from '@/lib/format';
+import { addDays, nf, rp, tgl, tglJam, ymd } from '@/lib/format';
 
 interface Ringkas {
   omzet: number; nota: number; rata_nota: number; klik: number; piutang_periode: number; batal_nota?: number; pembatalan?: number;
@@ -199,6 +200,7 @@ function Laba({ r }: { r: Ringkas }) {
 
 function Rincian({ tab, d, loading }: { tab: string; d: Report; loading: boolean }) {
   const omzet = d.ringkas.omzet;
+  const [foNota, setFoNota] = useState<Cs | null>(null);
   const share = (v: number, tot: number) => (
     <span className="flex items-center justify-end gap-2"><span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-sunk sm:block"><span className="block h-full bg-brand" style={{ width: `${tot ? (v / tot) * 100 : 0}%` }} /></span><span className="num w-12 text-xs text-muted">{pct(v, tot)}</span></span>
   );
@@ -223,13 +225,20 @@ function Rincian({ tab, d, loading }: { tab: string; d: Report; loading: boolean
     const cols: ColumnDef<Cs, any>[] = [
       { accessorKey: 'nama', header: 'CS / FO', cell: (c) => <span className="font-semibold">{c.getValue()}</span> },
       { accessorKey: 'nota', header: 'Nota', meta: right },
-      { accessorKey: 'file', header: 'File', meta: { ...right }, cell: (c) => <span className="num">{nf(c.getValue())}</span> },
+      { accessorKey: 'file', header: 'File', meta: { ...right }, cell: (c) => c.getValue() ? (
+        <button type="button" className="num inline-flex items-center gap-0.5 font-semibold text-brand hover:underline" title="Lihat nota mana saja" onClick={() => setFoNota(c.row.original)}>{nf(c.getValue())}<ChevronRight size={13} /></button>
+      ) : <span className="num text-muted">0</span> },
       { accessorKey: 'klik', header: 'Klik', meta: right, cell: money },
       { accessorKey: 'omzet', header: 'Omzet', meta: { ...right, money: true }, cell: (c) => <b className="num">{nf(c.getValue())}</b> },
       { id: 'rata', accessorFn: (x) => (x.nota ? x.omzet / x.nota : 0), header: 'Rata-rata nota', meta: { align: 'right', money: true }, cell: money },
       { id: 'porsi', accessorFn: (x) => x.omzet, header: 'Porsi', enableSorting: false, meta: { align: 'right', hideOnCard: true }, cell: (c) => share(c.getValue(), omzet) },
     ];
-    return <DataTable<Cs> key="c" exportSubtitle={periodeLabel(d.from, d.to)} data={d.per_cs} columns={cols} title="Laporan_CS" storageKey="lap-cs" {...common} cardTitle={(x) => x.nama} />;
+    return (
+      <>
+        <DataTable<Cs> key="c" exportSubtitle={periodeLabel(d.from, d.to)} data={d.per_cs} columns={cols} title="Laporan_CS" storageKey="lap-cs" {...common} cardTitle={(x) => x.nama} />
+        {foNota && <FoNotaModal cs={foNota} from={d.from} to={d.to} onClose={() => setFoNota(null)} />}
+      </>
+    );
   }
   if (tab === 'mesin') {
     const cols: ColumnDef<Mesin, any>[] = [
@@ -269,4 +278,47 @@ function Rincian({ tab, d, loading }: { tab: string; d: Report; loading: boolean
     { id: 'porsi', accessorFn: (x) => x.total, header: 'Porsi', enableSorting: false, meta: { align: 'right', hideOnCard: true }, cell: (c) => share(c.getValue(), d.ringkas.pengeluaran_total) },
   ];
   return <DataTable<Kategori> key="g" exportSubtitle={periodeLabel(d.from, d.to)} data={d.per_kategori} columns={cols} title="Laporan_pengeluaran" storageKey="lap-kategori" {...common} emptyText="Belum ada pengeluaran di periode ini." cardTitle={(x) => x.nama} />;
+}
+
+interface FoNota { id: string; nomor: string; tanggal: string; created_at: string; customer: string; file: number; total: number }
+interface FoNotaRes { nama: string; from: string; to: string; total_file: number; rows: FoNota[] }
+
+/** Drill-down kolom "File" di laporan CS/FO: nota mana saja milik FO ini pada periode, dan jumlah item/file tiap nota. */
+function FoNotaModal({ cs, from, to, onClose }: { cs: Cs; from: string; to: string; onClose: () => void }) {
+  const q = useQuery({ queryKey: ['report', 'cs_notas', cs.id, from, to], queryFn: () => api<FoNotaRes>('report.cs_notas', { cs_id: cs.id, from, to }) });
+  const rows = q.data?.rows || [];
+  return (
+    <Modal open onClose={onClose} size="lg" title={`File ${cs.nama}`} subtitle={<>{periodeLabel(from, to)} · {nf(cs.nota)} nota · <b>{nf(q.data?.total_file ?? cs.file)} file</b></>}>
+      {q.isLoading ? <p className="py-6 text-center text-sm text-muted">Memuat…</p> : !rows.length ? <p className="py-6 text-center text-sm text-muted">Tidak ada nota pada periode ini.</p> : (
+        <div className="overflow-x-auto">
+          <table className="tbl w-full min-w-[520px] text-[13px]">
+            <thead>
+              <tr className="text-left text-[11px] font-bold uppercase tracking-wider text-muted">
+                <th className="px-3 py-2">No. Nota</th><th className="px-3 py-2">Tanggal</th><th className="px-3 py-2">Konsumen</th>
+                <th className="px-3 py-2 text-right">File</th><th className="px-3 py-2 text-right">Nilai</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t border-line">
+                  <td className="px-3 py-2 font-mono text-xs font-semibold">{r.nomor}</td>
+                  <td className="px-3 py-2 text-muted">{r.created_at ? tglJam(r.created_at) : tgl(r.tanggal)}</td>
+                  <td className="px-3 py-2">{r.customer}</td>
+                  <td className="px-3 py-2 text-right"><b className="num">{nf(r.file)}</b></td>
+                  <td className="px-3 py-2 text-right num">{nf(r.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-line font-bold">
+                <td className="px-3 py-2" colSpan={3}>Total ({nf(rows.length)} nota)</td>
+                <td className="px-3 py-2 text-right num">{nf(rows.reduce((a, r) => a + r.file, 0))}</td>
+                <td className="px-3 py-2 text-right num">{nf(rows.reduce((a, r) => a + r.total, 0))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </Modal>
+  );
 }

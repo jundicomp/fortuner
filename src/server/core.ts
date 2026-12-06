@@ -2051,6 +2051,28 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
     },
   },
 
+  // Rincian nota per FO/CS pada periode (drill-down kolom "File" di laporan CS/FO).
+  'report.cs_notas': {
+    auth: true,
+    fn: (c, p) => {
+      need(c, 'laporan');
+      const today = c.env.today();
+      const from = isYmd(str(p.from)) ? str(p.from) : today.slice(0, 8) + '01';
+      const to = isYmd(str(p.to)) ? str(p.to) : today;
+      const csId = str(p.cs_id);
+      const inR = (t: unknown) => str(t) >= from && str(t) <= to;
+      const cust = Object.fromEntries(c.s.all('customers').map((x) => [str(x.id), str(x.nama)]));
+      const orders = c.s.all('orders').filter((o) => !bool(o.batal) && inR(o.tanggal) && str(o.cs_id) === csId);
+      const oIds = new Set(orders.map((o) => str(o.id)));
+      const fileOf: Record<string, number> = {};
+      c.s.all('order_items').forEach((i) => { const k = str(i.order_id); if (oIds.has(k)) fileOf[k] = (fileOf[k] || 0) + 1; });
+      const rows = orders
+        .map((o) => ({ id: str(o.id), nomor: str(o.nomor), tanggal: str(o.tanggal), created_at: str(o.created_at), customer: cust[str(o.customer_id)] || '–', file: fileOf[str(o.id)] || 0, total: Number(o.total || 0) }))
+        .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+      return { nama: str((c.s.all('users').find((u) => str(u.id) === csId) || {}).nama) || '–', from, to, total_file: rows.reduce((a, r) => a + r.file, 0), rows };
+    },
+  },
+
   // ----- dashboard -----
   'dashboard.summary': {
     auth: true,

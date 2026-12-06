@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.3.25",
+    "tanggal": "2026-12-06",
+    "catatan": [
+      "Laporan CS/FO: angka kolom \"File\" kini bisa diklik → muncul rincian nota mana saja yang dibuat FO itu pada periode, lengkap dengan jumlah file/item per nota, konsumen, dan nilainya."
+    ]
+  },
+  {
     "version": "1.3.24",
     "tanggal": "2026-12-06",
     "catatan": [
