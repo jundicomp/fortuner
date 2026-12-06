@@ -48,6 +48,7 @@ export const BASE_ACCOUNTS: Account[] = [
   { kode: '2100', nama: 'Hutang usaha (supplier)', tipe: 'kewajiban' },
   { kode: '2110', nama: 'Hutang biaya klik mesin', tipe: 'kewajiban' },
   { kode: '2150', nama: 'Uang muka (deposit) konsumen', tipe: 'kewajiban' },
+  { kode: '2190', nama: 'Hutang lain-lain', tipe: 'kewajiban' },
   { kode: '3100', nama: 'Modal / saldo awal', tipe: 'modal' },
   { kode: '3200', nama: 'Prive (ambil pribadi)', tipe: 'modal' },
   { kode: '4100', nama: 'Pendapatan penjualan', tipe: 'pendapatan' },
@@ -62,6 +63,7 @@ export const BASE_ACCOUNTS: Account[] = [
   { kode: '6900', nama: 'Beban kas kecil', tipe: 'beban' },
   { kode: '6910', nama: 'Selisih kas', tipe: 'beban' },
   { kode: '6920', nama: 'Beban administrasi bank', tipe: 'beban' },
+  { kode: '6950', nama: 'Beban lain-lain', tipe: 'beban' },
 ];
 
 export const KAS_KECIL = 'kas_kecil';
@@ -412,6 +414,13 @@ export function makeExt(h: Helpers) {
       add(str(x.tanggal), str(x.nota) || 'PENGELUARAN', 'pengeluaran', str(x.item), [{ akun: dr, d: num(x.total), k: 0 }, x.cara_bayar === 'hutang' ? { akun: '2100', d: 0, k: num(x.total) } : { akun: kas(x.method_id), d: 0, k: num(x.total) }]);
     });
     c.s.all('bill_payments').forEach((b) => add(str(b.tanggal), 'BAYAR HUTANG', 'hutang', str(b.keterangan) || 'Pembayaran hutang supplier', [{ akun: '2100', d: num(b.nominal), k: 0 }, { akun: kas(b.method_id), d: 0, k: num(b.nominal) }]));
+    // ---- pendapatan & pengeluaran lain (manual) ----
+    c.s.all('cash_entries').forEach((e) => {
+      if (bool(e.deleted) || !num(e.nominal)) return;
+      const v = num(e.nominal), ket = str(e.keterangan) || str(e.kategori) || (str(e.jenis) === 'masuk' ? 'Pendapatan lain' : 'Pengeluaran lain');
+      if (str(e.jenis) === 'masuk') add(str(e.tanggal), str(e.nomor) || 'PENDAPATAN LAIN', 'kas lain', ket, [{ akun: kas(e.method_id), d: v, k: 0 }, { akun: '4900', d: 0, k: v }]);
+      else add(str(e.tanggal), str(e.nomor) || 'PENGELUARAN LAIN', 'kas lain', ket, [{ akun: bool(e.non_beban) ? '2190' : '6950', d: v, k: 0 }, { akun: kas(e.method_id), d: 0, k: v }]);
+    });
     // ---- pembatalan tercatat, deposit konsumen, refund (v1.3.5) ----
     c.s.all('cancellations').forEach((x) => {
       if (x.status !== 'disetujui') return;

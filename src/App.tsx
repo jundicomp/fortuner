@@ -25,6 +25,7 @@ import { RejectPage } from '@/pages/mesin/RejectPage';
 import { RejectReportPage } from '@/pages/mesin/RejectReportPage';
 import { KasPage } from '@/pages/kas/KasPage';
 import { PengeluaranPage } from '@/pages/keuangan/PengeluaranPage';
+import { KasLainPage } from '@/pages/keuangan/KasLainPage';
 import { HutangPage } from '@/pages/keuangan/HutangPage';
 import { PindahDanaPage } from '@/pages/keuangan/PindahDanaPage';
 import { RiwayatPage } from '@/pages/keuangan/RiwayatPage';
@@ -61,6 +62,7 @@ const PAGES: Record<string, () => ReactElement | null> = {
   '/laporan/reject': RejectReportPage,
   '/kas': KasPage,
   '/pengeluaran': PengeluaranPage,
+  '/kas-lain': KasLainPage,
   '/hutang': HutangPage,
   '/pindah-dana': PindahDanaPage,
   '/riwayat': RiwayatPage,

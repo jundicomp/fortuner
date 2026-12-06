@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.3.28",
+    "tanggal": "2026-12-06",
+    "catatan": [
+      "Menu baru Keuangan › Pendapatan & Pengeluaran Lain: 2 tab (Pendapatan/Pengeluaran), form modal, tabel dengan pencarian, paginasi, filter tanggal, dan Export Excel.",
+      "Pendapatan Lain: uang masuk non-penjualan → menambah saldo Kas/Bank, tercatat sebagai Pendapatan lain (tidak menambah omzet).",
+      "Pengeluaran Lain: uang keluar; opsi \"Pelunasan hutang (non-beban)\" → mengurangi Hutang lain-lain tanpa jadi beban, atau jadi Beban lain-lain bila dimatikan. Semua masuk Buku Besar & saldo kas otomatis menyesuaikan.",
+      "Perlu jalankan setup() sekali: menambah sheet cash_entries."
+    ]
+  },
+  {
     "version": "1.3.27",
     "tanggal": "2026-12-06",
     "catatan": [

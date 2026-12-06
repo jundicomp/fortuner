@@ -1957,6 +1957,54 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
       return { tahun, today, hari, tahun_tersedia: tahunAda.sort().reverse() };
     },
   },
+  // ===== Pendapatan & Pengeluaran Lain (entri kas manual) =====
+  'cashlain.list': {
+    auth: true,
+    fn: (c, p) => {
+      need(c, 'kas_lain');
+      const methods = Object.fromEntries(c.s.all('payment_methods').map((m) => [str(m.id), str(m.nama)]));
+      const users = Object.fromEntries(c.s.all('users').map((u) => [str(u.id), str(u.nama)]));
+      const jenis = str(p.jenis);
+      return c.s.all('cash_entries')
+        .filter((e) => !bool(e.deleted) && (!jenis || str(e.jenis) === jenis))
+        .map((e) => ({ id: str(e.id), nomor: str(e.nomor), tanggal: str(e.tanggal), jenis: str(e.jenis), kategori: str(e.kategori), keterangan: str(e.keterangan), nominal: Number(e.nominal || 0), method_id: str(e.method_id), method_nama: methods[str(e.method_id)] || '–', non_beban: bool(e.non_beban), oleh: users[str(e.created_by)] || '', created_at: str(e.created_at) }))
+        .sort((a, b) => (a.tanggal === b.tanggal ? (a.created_at < b.created_at ? 1 : -1) : (a.tanggal < b.tanggal ? 1 : -1)));
+    },
+  },
+  'cashlain.save': {
+    auth: true,
+    fn: (c, p) => {
+      need(c, 'kas_lain', 'tambah');
+      const r = (p.entry || {}) as Row;
+      const jenis = str(r.jenis) === 'keluar' ? 'keluar' : 'masuk';
+      const nominal = Math.round(Number(r.nominal) || 0);
+      if (nominal <= 0) fail('VALIDATION', 'Nominal harus lebih dari 0.');
+      const tanggal = isYmd(str(r.tanggal)) ? str(r.tanggal) : c.env.today();
+      const method = c.s.all('payment_methods').find((m) => m.id === r.method_id) || fail('VALIDATION', jenis === 'masuk' ? 'Pilih kas/bank tujuan.' : 'Pilih kas/bank sumber.');
+      const data = { tanggal, jenis, kategori: str(r.kategori).slice(0, 120), keterangan: str(r.keterangan).slice(0, 300), nominal, method_id: str((method as Row).id), non_beban: jenis === 'keluar' ? bool(r.non_beban) : false };
+      let row;
+      if (r.id) {
+        row = c.s.update('cash_entries', 'id', str(r.id), { ...data, ...stamp(c, false) });
+      } else {
+        const n = c.s.all('cash_entries').filter((e) => str(e.jenis) === jenis).length + 1;
+        const nomor = `${jenis === 'masuk' ? 'PM' : 'PK'}-${String(n).padStart(4, '0')}`;
+        row = c.s.insert('cash_entries', { id: newId(c.env, 'cle'), nomor, ...data, deleted: false, ...stamp(c, true) });
+      }
+      log(c, r.id ? 'ubah' : 'tambah', 'cash_entries', str(row!.id), `${jenis === 'masuk' ? 'Pendapatan' : 'Pengeluaran'} lain ${nominal.toLocaleString('id-ID')}: ${data.keterangan || data.kategori}`);
+      return row;
+    },
+  },
+  'cashlain.delete': {
+    auth: true,
+    fn: (c, p) => {
+      need(c, 'kas_lain', 'hapus');
+      const row = c.s.all('cash_entries').find((e) => e.id === p.id) || fail('NOT_FOUND', 'Data tidak ditemukan.');
+      c.s.update('cash_entries', 'id', str((row as Row).id), { deleted: true, ...stamp(c, false) });
+      log(c, 'hapus', 'cash_entries', str((row as Row).id), `Hapus ${str((row as Row).jenis) === 'masuk' ? 'pendapatan' : 'pengeluaran'} lain ${Number((row as Row).nominal).toLocaleString('id-ID')}`, str(p.alasan));
+      return { ok: true };
+    },
+  },
+
   'report.summary': {
     auth: true,
     fn: (c, p) => {

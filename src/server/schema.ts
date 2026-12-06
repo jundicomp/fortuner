@@ -66,6 +66,8 @@ export const SCHEMA: Record<string, TableSchema> = {
   },
   petty_cash: { id: 's', tanggal: 's', item: 's', masuk: 'n', keluar: 'n', keterangan: 's', deleted: 'b', perlu_cek: 'b', cek_status: 's', cek_oleh: 's', cek_at: 's', cek_catatan: 's', ...audit },
   cash_deposits: { id: 's', tanggal: 's', kasir_id: 's', method_id: 's', sistem: 'n', aktual: 'n', selisih: 'n', keterangan: 's', ...audit },
+  // Pendapatan & pengeluaran lain (manual, di luar penjualan/pembelian). jenis: 'masuk' | 'keluar'. non_beban: pengeluaran pelunasan hutang (tidak dihitung beban).
+  cash_entries: { id: 's', nomor: 's', tanggal: 's', jenis: 's', kategori: 's', keterangan: 's', nominal: 'n', method_id: 's', non_beban: 'b', deleted: 'b', ...audit },
 
   // ---------- Keuangan (Tahap 5) ----------
   expense_categories: { id: 's', nama: 's', jenis: 's', aktif: 'b', ...audit },

@@ -21,6 +21,7 @@ export const MODULES: { key: string; label: string; group: string; ops: Op[]; to
   { key: 'hutang', label: 'Hutang Supplier', group: 'Keuangan', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
   { key: 'kas', label: 'Kas', group: 'Keuangan', ops: ['lihat', 'tambah', 'ubah', 'hapus', 'ekspor'] },
   { key: 'pindah_dana', label: 'Pindah dana & rekonsiliasi', group: 'Keuangan', ops: ['lihat', 'tambah', 'ubah', 'hapus', 'ekspor'] },
+  { key: 'kas_lain', label: 'Pendapatan & Pengeluaran Lain', group: 'Keuangan', ops: ['lihat', 'tambah', 'hapus', 'ekspor'] },
   { key: 'pengeluaran.titip', label: 'Titip catat pengeluaran owner', group: 'Keuangan', ops: ['lihat', 'tambah', 'ekspor'] },
   { key: 'pembatalan', label: 'Pembatalan nota (tambah = ajukan, ubah = setujui)', group: 'Keuangan', ops: ['lihat', 'tambah', 'ubah', 'ekspor'] },
   { key: 'pembatalan.owner', label: 'Setujui pembatalan besar & pencairan deposit', group: 'Keuangan', ops: ['ubah'], toggle: true },
@@ -75,6 +76,7 @@ export function defaultPermissions(role: Role): PermissionMap {
     case 'kasir':
       set(['dashboard', 'produksi', 'master.produk', 'master.konsumen'], view);
       set(['kasir', 'order', 'piutang', 'kas'], { lihat: true, tambah: true, ubah: true, ekspor: true });
+      set(['kas_lain'], { lihat: true, tambah: true, ekspor: true });
       set(['kasir.koreksi_metode'], { ubah: true });
       set(['pengeluaran.titip'], { lihat: true, tambah: true });
       set(['pembatalan'], { tambah: true });
@@ -87,7 +89,7 @@ export function defaultPermissions(role: Role): PermissionMap {
       break;
     case 'keuangan':
       set(['dashboard', 'order', 'piutang', 'master.produk', 'master.harga_beli', 'master.supplier'], { lihat: true, ekspor: true });
-      set(['pengeluaran', 'hutang', 'kas', 'pindah_dana', 'pengeluaran.titip', 'laporan', 'pembelian'], all);
+      set(['pengeluaran', 'hutang', 'kas', 'pindah_dana', 'pengeluaran.titip', 'laporan', 'pembelian', 'kas_lain'], all);
       set(['stok'], { lihat: true, tambah: true, ubah: true, ekspor: true });
       set(['pembatalan'], { lihat: true, tambah: true, ubah: true, ekspor: true });
       set(['deposit'], { lihat: true, tambah: true, ubah: true, ekspor: true });
