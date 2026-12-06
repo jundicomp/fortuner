@@ -61,11 +61,18 @@ export const BASE_ACCOUNTS: Account[] = [
   { kode: '5130', nama: 'Selisih persediaan (opname)', tipe: 'hpp' },
   { kode: '5140', nama: 'Kertas terbuang (reject cetak)', tipe: 'hpp' },
   { kode: '5190', nama: 'Kerugian order batal', tipe: 'hpp' },
+  { kode: '6300', nama: 'Beban bahan & perlengkapan', tipe: 'beban' },
+  { kode: '6400', nama: 'Beban operasional', tipe: 'beban' },
+  { kode: '6500', nama: 'Beban ongkos kirim', tipe: 'beban' },
   { kode: '6900', nama: 'Beban kas kecil', tipe: 'beban' },
   { kode: '6910', nama: 'Selisih kas', tipe: 'beban' },
   { kode: '6920', nama: 'Beban administrasi bank', tipe: 'beban' },
   { kode: '6950', nama: 'Beban lain-lain', tipe: 'beban' },
 ];
+
+/** Kategori belanja laci → akun beban. */
+export const LACI_KATEGORI: Record<string, string> = { bahan: '6300', operasional: '6400', ongkir: '6500', lainnya: '6950' };
+export const LACI_KATEGORI_LABEL: Record<string, string> = { bahan: 'Bahan', operasional: 'Operasional', ongkir: 'Ongkir', lainnya: 'Lainnya' };
 
 export const KAS_KECIL = 'kas_kecil';
 export const LACI = 'laci:';
@@ -158,6 +165,7 @@ export function makeExt(h: Helpers) {
     c.s.all('cash_handovers').forEach((h) => { if (h.status === 'menunggu') set.add('cash_handovers:' + str(h.id)); });
     c.s.all('petty_cash').forEach((r) => { if (bool(r.perlu_cek) && !str(r.cek_status) && !bool(r.deleted)) set.add('petty_cash:' + str(r.id)); });
     c.s.all('fund_transfers').forEach((r) => { if (bool(r.perlu_cek) && !str(r.cek_status) && !bool(r.batal)) set.add('fund_transfers:' + str(r.id)); });
+    try { c.s.all('laci_payments').forEach((r) => { if (bool(r.perlu_cek) && !str(r.cek_status) && !bool(r.deleted)) set.add('laci_payments:' + str(r.id)); }); } catch { /* sheet belum dibuat */ }
     c.s.all('expense_requests').forEach((r) => { if (r.status === 'menunggu') set.add('expense_requests:' + str(r.id)); });
     c.s.all('cancellations').forEach((r) => { if (r.status === 'menunggu') set.add('cancellations:' + str(r.id)); });
     c.s.all('refunds').forEach((r) => { if (r.status === 'menunggu' || r.status === 'siap') set.add('refunds:' + str(r.id)); });
@@ -423,6 +431,15 @@ export function makeExt(h: Helpers) {
       const v = num(e.nominal), ket = str(e.keterangan) || str(e.kategori) || (str(e.jenis) === 'masuk' ? 'Pendapatan lain' : 'Pengeluaran lain');
       if (str(e.jenis) === 'masuk') add(str(e.tanggal), str(e.nomor) || 'PENDAPATAN LAIN', 'kas lain', ket, [{ akun: kas(e.method_id), d: v, k: 0 }, { akun: '4900', d: 0, k: v }]);
       else add(str(e.tanggal), str(e.nomor) || 'PENGELUARAN LAIN', 'kas lain', ket, [{ akun: bool(e.non_beban) ? '2190' : '6950', d: v, k: 0 }, { akun: kas(e.method_id), d: 0, k: v }]);
+    });
+    // ---- belanja insidentil kasir dari lacinya sendiri (Dr beban kategori, Cr laci) ----
+    let laciPayments: Row[] = [];
+    try { laciPayments = c.s.all('laci_payments'); } catch { /* sheet belum dibuat (setup belum dijalankan) — abaikan */ }
+    laciPayments.forEach((e) => {
+      if (bool(e.deleted) || !num(e.nominal)) return;
+      const v = num(e.nominal), akun = LACI_KATEGORI[str(e.kategori)] || '6950';
+      const ket = str(e.keterangan) || LACI_KATEGORI_LABEL[str(e.kategori)] || 'Belanja laci';
+      add(str(e.tanggal), str(e.nomor) || 'BELANJA LACI', 'belanja laci', ket, [{ akun, d: v, k: 0 }, { akun: tunai ? laci(e.kasir_id) : '6950', d: 0, k: v }]);
     });
     // ---- pembatalan tercatat, deposit konsumen, refund (v1.3.5) ----
     c.s.all('cancellations').forEach((x) => {
@@ -1256,12 +1273,77 @@ export function makeExt(h: Helpers) {
         });
       },
     },
+    /** Kasir belanja insidentil langsung dari lacinya sendiri (mis. beli bahan). Nominal ≤ saldo laci, perlu dicek owner. */
+    'lacibayar.create': {
+      auth: true,
+      fn: (c: ExtCtx, p: any) => {
+        need(c, 'kas', 'tambah');
+        const nominal = Math.round(num(p.nominal));
+        const ket = str(p.keterangan).trim();
+        const kategori = ['bahan', 'operasional', 'ongkir', 'lainnya'].includes(str(p.kategori)) ? str(p.kategori) : 'lainnya';
+        if (nominal <= 0) fail('VALIDATION', 'Isi nominal belanja.');
+        if (!ket) fail('VALIDATION', 'Isi untuk apa belanjanya.');
+        checkPassword(c, p.password);
+        const me = str(c.user?.id);
+        return c.s.withLock(() => {
+          const laci = kasList(c, today(c)).find((a) => a.jenis === 'laci' && a.user_id === me) || fail('VALIDATION', 'Anda tidak punya laci kasir.');
+          if (nominal > laci.saldo) fail('VALIDATION', `Melebihi saldo ${laci.nama} (Rp ${fmt(laci.saldo)}).`);
+          const n = c.s.all('laci_payments').length + 1;
+          const nomor = `BL-${String(n).padStart(4, '0')}`;
+          const row = c.s.insert('laci_payments', { id: newId(c.env, 'blc'), nomor, tanggal: today(c), kasir_id: me, kategori, keterangan: ket.slice(0, 300), nominal, saldo_laci: laci.saldo,
+            deleted: false, perlu_cek: true, cek_status: '', cek_oleh: '', cek_at: '', cek_catatan: '', ...stamp(c, true) });
+          log(c, 'tambah', 'laci_payments', str(row.id), `Belanja dari ${laci.nama} Rp ${fmt(nominal)} · ${LACI_KATEGORI_LABEL[kategori]}: ${ket}`);
+          emit(c, { tipe: 'belanja_laci', judul: `${str(c.user?.nama)} belanja dari laci Rp ${fmt(nominal)}`, detail: `Perlu dicek · ${LACI_KATEGORI_LABEL[kategori]}: "${ket}"`, nominal, scope: 'kas_kecil', tindakan: 'cek', ref_tabel: 'laci_payments', ref_id: str(row.id) });
+          return row;
+        });
+      },
+    },
+    /** Histori belanja laci. Owner/keuangan: semua kasir; kasir: hanya miliknya. */
+    'lacibayar.list': {
+      auth: true,
+      fn: (c: ExtCtx, p: any) => {
+        need(c, 'kas');
+        const semua = can(c, 'pindah_dana');
+        const me = str(c.user?.id);
+        const users = userNames(c);
+        const from = str(p.from), to = str(p.to);
+        const inR = (t: unknown) => (!from || str(t) >= from) && (!to || str(t) <= to);
+        let all: Row[] = [];
+        try { all = c.s.all('laci_payments'); } catch { /* sheet belum dibuat (setup belum dijalankan) */ }
+        const rows = all.filter((e) => !bool(e.deleted) && (semua || str(e.kasir_id) === me) && inR(e.tanggal)).map((e) => ({
+          id: str(e.id), nomor: str(e.nomor), tanggal: str(e.tanggal), waktu: str(e.created_at), kasir_id: str(e.kasir_id), kasir_nama: users[str(e.kasir_id)] || '',
+          kategori: str(e.kategori), kategori_label: LACI_KATEGORI_LABEL[str(e.kategori)] || str(e.kategori), keterangan: str(e.keterangan), nominal: num(e.nominal),
+          saldo_laci: num(e.saldo_laci), saldo_setelah: num(e.saldo_laci) - num(e.nominal), oleh: users[str(e.created_by)] || '',
+          perlu_cek: bool(e.perlu_cek), cek_status: str(e.cek_status), cek_oleh: users[str(e.cek_oleh)] || '', cek_catatan: str(e.cek_catatan), cek_at: str(e.cek_at),
+        })).sort((a, b) => str(b.waktu).localeCompare(str(a.waktu)));
+        const bulan = today(c).slice(0, 7);
+        const kasirSet = new Set(rows.map((r) => r.kasir_id));
+        return { semua, me, bisa_cek: can(c, 'pindah_dana', 'ubah'), bisa_hapus: can(c, 'kas', 'hapus'), rows,
+          total: rows.reduce((a, r) => a + r.nominal, 0), total_bulan: rows.filter((r) => r.tanggal.startsWith(bulan)).reduce((a, r) => a + r.nominal, 0),
+          perlu_cek: rows.filter((r) => r.perlu_cek && !r.cek_status).length, kasir_count: kasirSet.size };
+      },
+    },
+    'lacibayar.delete': {
+      auth: true,
+      fn: (c: ExtCtx, p: any) => {
+        need(c, 'kas', 'hapus');
+        const alasan = str(p.alasan).trim();
+        if (!alasan) fail('VALIDATION', 'Isi alasan penghapusan.');
+        return c.s.withLock(() => {
+          const r = c.s.all('laci_payments').find((x) => x.id === p.id) || fail('NOT_FOUND', 'Data tidak ditemukan.');
+          c.s.update('laci_payments', 'id', str(r.id), { deleted: true, ...stamp(c, false) });
+          log(c, 'hapus', 'laci_payments', str(r.id), `Hapus belanja laci Rp ${fmt(num(r.nominal))}: ${str(r.keterangan)}`, alasan);
+          return { ok: true };
+        });
+      },
+    },
+
     'cek.set': {
       auth: true,
       fn: (c: ExtCtx, p: any) => {
         need(c, 'pindah_dana', 'ubah');
         const tabel = str(p.tabel);
-        if (!['petty_cash', 'fund_transfers'].includes(tabel)) fail('VALIDATION', 'Data tidak dikenal.');
+        if (!['petty_cash', 'fund_transfers', 'laci_payments'].includes(tabel)) fail('VALIDATION', 'Data tidak dikenal.');
         const status = str(p.status);
         if (!['sesuai', 'bermasalah'].includes(status)) fail('VALIDATION', 'Pilih Sesuai atau Bermasalah.');
         const cat = str(p.catatan).trim();

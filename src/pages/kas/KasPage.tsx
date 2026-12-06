@@ -15,6 +15,7 @@ import { KasCards, useKasSaldo, type KasSaldo } from '@/components/SumberKas';
 import { CekModal, type CekTarget } from '@/components/CekModal';
 import { SetoranTab, useSetoran } from './SetoranTab';
 import { HistoriSetoranTab } from './HistoriSetoranTab';
+import { BayarLaciTab } from './BayarLaciTab';
 
 interface RekapRow { kasir_id: string; kasir_nama: string; method_id: string; method_nama: string; jenis: string; sistem: number; transaksi: number; aktual: number | null; selisih: number | null; keterangan: string; dicatat_oleh: string; dicatat_at: string }
 interface Rekap { tanggal: string; kas_kecil_keluar: number; rows: RekapRow[] }
@@ -23,7 +24,7 @@ const numIn = (s: string) => Number(String(s).replace(/[^\d]/g, '')) || 0;
 
 /** Pengganti sheet "Rekap" (bagian kasir & setor) dan "Kas Kecil". */
 export function KasPage() {
-  const [tab, setTab] = useState<'tutup' | 'setoran' | 'histori' | 'kecil'>('tutup');
+  const [tab, setTab] = useState<'tutup' | 'setoran' | 'histori' | 'belanja' | 'kecil'>('tutup');
   const [sel, setSel] = useState<KasSaldo | null>(null);
   const st = useSetoran();
   const nPending = (st.data?.rows || []).filter((r) => r.status === 'menunggu').length;
@@ -34,11 +35,11 @@ export function KasPage() {
       <KasCards className="mb-4" onCard={setSel} />
       {sel && <KasMutasiModal card={sel} onClose={() => setSel(null)} />}
       <div className="mb-4 flex gap-2">
-        {([['tutup', 'Tutup kasir'], ['setoran', 'Setoran ke owner'], ['histori', 'Histori setoran'], ['kecil', 'Kas kecil']] as const).map(([k, l]) => (
+        {([['tutup', 'Tutup kasir'], ['setoran', 'Setoran ke owner'], ['histori', 'Histori setoran'], ['belanja', 'Bayar dari laci'], ['kecil', 'Kas kecil']] as const).map(([k, l]) => (
           <button key={k} id={`kas-tab-${k}`} className={`chip ${tab === k ? 'border-ink bg-ink text-canvas' : 'hover:border-muted'}`} onClick={() => setTab(k)}>{l}{k === 'setoran' && nPending > 0 && <span className="ml-1.5 rounded-full bg-brand px-1.5 text-[10px] font-bold text-white">{nPending}</span>}</button>
         ))}
       </div>
-      {tab === 'tutup' ? <TutupKasir /> : tab === 'setoran' ? <SetoranTab /> : tab === 'histori' ? <HistoriSetoranTab /> : <KasKecil />}
+      {tab === 'tutup' ? <TutupKasir /> : tab === 'setoran' ? <SetoranTab /> : tab === 'histori' ? <HistoriSetoranTab /> : tab === 'belanja' ? <BayarLaciTab /> : <KasKecil />}
     </>
   );
 }

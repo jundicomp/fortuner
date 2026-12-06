@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.3.33",
+    "tanggal": "2026-12-06",
+    "catatan": [
+      "Kas: tab baru \"Bayar dari laci\" — tiap kasir bisa belanja insidentil (mis. beli bahan) langsung dari lacinya sendiri tanpa harus owner/keuangan. Nominal dibatasi tidak melebihi saldo laci, keterangan wajib, dan tiap transaksi ditandai perlu dicek owner.",
+      "Uang keluar langsung dari laci kasir yang bersangkutan (Dr beban kategori, Cr laci), jadi saldo laci, tutup kasir, dan setoran otomatis menyesuaikan — tidak ada uang nyangkut.",
+      "Histori lengkap: ringkasan (total bulan ini, total periode, perlu dicek, kasir belanja), pencarian, filter kasir/kategori/status cek, paginasi, dan export Excel. Owner/keuangan lihat semua kasir; tiap kasir hanya miliknya.",
+      "PENTING: versi ini menambah tabel baru (laci_payments) — jalankan setup() sekali di Apps Script agar fitur ini aktif. Fitur lama tetap aman walau setup() belum dijalankan."
+    ]
+  },
+  {
     "version": "1.3.32",
     "tanggal": "2026-12-06",
     "catatan": [
