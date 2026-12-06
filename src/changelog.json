@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.3.27",
+    "tanggal": "2026-12-06",
+    "catatan": [
+      "Menu baru Kinerja Team (di bawah Laporan): filter tanggal sendiri (preset + rentang bebas), tab per peran — FO, Kasir, Operator.",
+      "Tiap tab ada grafik garis tren harian per user (naik/turun dari hari ke hari), tabel metrik, keterangan tiap kolom, dan Export Excel.",
+      "Drill-down: FO (File → rincian nota + struk), Kasir (Transaksi → daftar pembayaran), Operator (Item selesai → daftar item). Klik nota mana pun untuk lihat struk Nota/SPK."
+    ]
+  },
+  {
     "version": "1.3.26",
     "tanggal": "2026-12-06",
     "catatan": [

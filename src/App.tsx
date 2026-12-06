@@ -37,6 +37,7 @@ import { StokPage } from '@/pages/stok/StokPage';
 import { PembelianPage } from '@/pages/stok/PembelianPage';
 import { LabaRugiPage } from '@/pages/laporan/LabaRugiPage';
 import { AnalitikPage } from '@/pages/laporan/AnalitikPage';
+import { KinerjaTeamPage } from '@/pages/laporan/KinerjaTeamPage';
 import { OmzetHarianPage } from '@/pages/laporan/OmzetHarianPage';
 import { PembatalanPage } from '@/pages/laporan/PembatalanPage';
 import { DepositPage } from '@/pages/keuangan/DepositPage';
@@ -65,6 +66,7 @@ const PAGES: Record<string, () => ReactElement | null> = {
   '/riwayat': RiwayatPage,
   '/titip': TitipPage,
   '/laporan': LaporanPage,
+  '/laporan/kinerja-team': KinerjaTeamPage,
   '/laporan/laba-rugi': LabaRugiPage,
   '/laporan/omzet-harian': OmzetHarianPage,
   '/laporan/pembatalan': PembatalanPage,

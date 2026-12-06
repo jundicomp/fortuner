@@ -2073,6 +2073,89 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
     },
   },
 
+  // ===== Kinerja Team: agregat + deret harian per peran (FO / Kasir / Operator) =====
+  'report.team': {
+    auth: true,
+    fn: (c, p) => {
+      need(c, 'laporan');
+      const today = c.env.today();
+      const from = isYmd(str(p.from)) ? str(p.from) : today.slice(0, 8) + '01';
+      const to = isYmd(str(p.to)) ? str(p.to) : today;
+      const inR = (t: unknown) => str(t) >= from && str(t) <= to;
+      const days: string[] = [];
+      { let dt = new Date(from + 'T00:00:00Z'); const end = new Date(to + 'T00:00:00Z');
+        for (let n = 0; dt <= end && n < 370; n++) { days.push(dt.toISOString().slice(0, 10)); dt.setUTCDate(dt.getUTCDate() + 1); } }
+      const dayIdx: Record<string, number> = {}; days.forEach((d, i) => { dayIdx[d] = i; });
+      const uname = Object.fromEntries(c.s.all('users').map((u) => [str(u.id), str(u.nama)]));
+      const methodJenis = Object.fromEntries(c.s.all('payment_methods').map((m) => [str(m.id), str(m.jenis)]));
+      const orders = c.s.all('orders').filter((o) => !bool(o.batal) && inR(o.tanggal));
+      const oById: Record<string, Row> = {}; orders.forEach((o) => { oById[str(o.id)] = o as Row; });
+      const items = c.s.all('order_items');
+
+      const fo: Record<string, { id: string; nama: string; nota: number; file: number; klik: number; omzet: number; series: number[] }> = {};
+      const foGet = (id: string) => (fo[id] ||= { id, nama: uname[id] || '–', nota: 0, file: 0, klik: 0, omzet: 0, series: Array(days.length).fill(0) });
+      orders.forEach((o) => { const r = foGet(str(o.cs_id)); r.nota++; r.omzet += Number(o.total || 0); const di = dayIdx[str(o.tanggal).slice(0, 10)]; if (di != null) r.series[di] += Number(o.total || 0); });
+      items.forEach((i) => { const o = oById[str(i.order_id)]; if (!o) return; const r = foGet(str(o.cs_id)); r.file++; r.klik += Number(i.klik || 0); });
+
+      const ks: Record<string, { id: string; nama: string; transaksi: number; notas: Set<string>; tunai: number; transfer: number; total: number; series: number[] }> = {};
+      const ksGet = (id: string) => (ks[id] ||= { id, nama: uname[id] || '–', transaksi: 0, notas: new Set(), tunai: 0, transfer: 0, total: 0, series: Array(days.length).fill(0) });
+      c.s.all('payments').forEach((pm) => { if (str(pm.method_id) === DEPOSIT || !inR(pm.tanggal)) return; const r = ksGet(str(pm.kasir_id)); const n = Number(pm.nominal || 0); r.transaksi++; r.notas.add(str(pm.order_id)); r.total += n; if (methodJenis[str(pm.method_id)] === 'tunai') r.tunai += n; else r.transfer += n; const di = dayIdx[str(pm.tanggal).slice(0, 10)]; if (di != null) r.series[di] += n; });
+
+      const op: Record<string, { id: string; nama: string; item: number; klik: number; hari: Set<string>; series: number[] }> = {};
+      const opGet = (id: string) => (op[id] ||= { id, nama: uname[id] || '–', item: 0, klik: 0, hari: new Set(), series: Array(days.length).fill(0) });
+      items.forEach((i) => { if (str(i.status_produksi) !== 'selesai') return; const d = str(i.selesai_at).slice(0, 10); if (!d || d < from || d > to) return; const r = opGet(str(i.operator_id)); r.item++; r.klik += Number(i.klik || 0); r.hari.add(d); const di = dayIdx[d]; if (di != null) r.series[di] += Number(i.klik || 0); });
+
+      return {
+        from, to, days,
+        fo: Object.values(fo).sort((a, b) => b.omzet - a.omzet).map((r) => ({ id: r.id, nama: r.nama, nota: r.nota, file: r.file, klik: r.klik, omzet: r.omzet, rata: r.nota ? Math.round(r.omzet / r.nota) : 0, series: r.series })),
+        kasir: Object.values(ks).sort((a, b) => b.total - a.total).map((r) => ({ id: r.id, nama: r.nama, transaksi: r.transaksi, nota: r.notas.size, tunai: r.tunai, transfer: r.transfer, total: r.total, series: r.series })),
+        operator: Object.values(op).sort((a, b) => b.klik - a.klik).map((r) => ({ id: r.id, nama: r.nama, item: r.item, klik: r.klik, hari: r.hari.size, rata: r.hari.size ? Math.round(r.klik / r.hari.size) : 0, series: r.series })),
+      };
+    },
+  },
+
+  // Drill-down Kasir: daftar pembayaran yang diproses kasir ini pada periode.
+  'report.kasir_bayar': {
+    auth: true,
+    fn: (c, p) => {
+      need(c, 'laporan');
+      const today = c.env.today();
+      const from = isYmd(str(p.from)) ? str(p.from) : today.slice(0, 8) + '01';
+      const to = isYmd(str(p.to)) ? str(p.to) : today;
+      const kasirId = str(p.kasir_id);
+      const inR = (t: unknown) => str(t) >= from && str(t) <= to;
+      const method = Object.fromEntries(c.s.all('payment_methods').map((m) => [str(m.id), { nama: str(m.nama), jenis: str(m.jenis) }]));
+      const oById = Object.fromEntries(c.s.all('orders').map((o) => [str(o.id), o as Row]));
+      const cust = Object.fromEntries(c.s.all('customers').map((x) => [str(x.id), str(x.nama)]));
+      const rows = c.s.all('payments').filter((pm) => str(pm.kasir_id) === kasirId && str(pm.method_id) !== DEPOSIT && inR(pm.tanggal))
+        .map((pm) => { const o = oById[str(pm.order_id)]; const m = method[str(pm.method_id)]; return {
+          id: str(pm.id), order_id: str(pm.order_id), nomor: str(o?.nomor), tanggal: str(pm.tanggal), created_at: str(pm.created_at), customer: cust[str(o?.customer_id)] || '–',
+          metode: m?.nama || '–', jenis: m?.jenis || '', nominal: Number(pm.nominal || 0), catatan: str(pm.catatan) }; })
+        .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+      return { nama: str((c.s.all('users').find((u) => str(u.id) === kasirId) || {}).nama) || '–', from, to, total: rows.reduce((a, r) => a + r.nominal, 0), rows };
+    },
+  },
+
+  // Drill-down Operator: daftar item yang ditandai "Selesai" oleh operator ini pada periode.
+  'report.operator_detail': {
+    auth: true,
+    fn: (c, p) => {
+      need(c, 'laporan');
+      const today = c.env.today();
+      const from = isYmd(str(p.from)) ? str(p.from) : today.slice(0, 8) + '01';
+      const to = isYmd(str(p.to)) ? str(p.to) : today;
+      const opId = str(p.operator_id);
+      const oById = Object.fromEntries(c.s.all('orders').map((o) => [str(o.id), o as Row]));
+      const cust = Object.fromEntries(c.s.all('customers').map((x) => [str(x.id), str(x.nama)]));
+      const rows = c.s.all('order_items').filter((i) => str(i.status_produksi) === 'selesai' && str(i.operator_id) === opId && str(i.selesai_at).slice(0, 10) >= from && str(i.selesai_at).slice(0, 10) <= to)
+        .map((i) => { const o = oById[str(i.order_id)]; return {
+          id: str(i.id), order_id: str(i.order_id), nomor: str(o?.nomor), nama_produk: str(i.nama_produk), qty: Number(i.qty || 0), klik: Number(i.klik || 0),
+          selesai_at: str(i.selesai_at), customer: cust[str(o?.customer_id)] || '–' }; })
+        .sort((a, b) => (a.selesai_at < b.selesai_at ? 1 : -1));
+      return { nama: str((c.s.all('users').find((u) => str(u.id) === opId) || {}).nama) || '–', from, to, total_item: rows.length, total_klik: rows.reduce((a, r) => a + r.klik, 0), rows };
+    },
+  },
+
   // ----- dashboard -----
   'dashboard.summary': {
     auth: true,

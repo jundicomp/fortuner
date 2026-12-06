@@ -61,6 +61,7 @@ export const MENU: MenuGroup[] = [
     icon: BarChart3,
     items: [
       { path: '/laporan', label: 'Laporan', icon: BarChart3, perm: 'laporan', desc: 'Rekap harian/bulanan, omzet per CS/produk/mesin, dan laba kotor.' },
+      { path: '/laporan/kinerja-team', label: 'Kinerja Team', icon: Users, perm: 'laporan', desc: 'Kinerja per peran (FO, Kasir, Operator) dengan tren harian dan rincian pekerjaan.' },
       { path: '/laporan/pembatalan', label: 'Pembatalan & Refund', icon: Ban, perm: 'pembatalan', desc: 'Dokumen pembatalan, persetujuan, refund, dan rekap per CS/kasir.' },
       { path: '/laporan/omzet-harian', label: 'Omzet Harian', icon: CalendarDays, perm: 'laporan', desc: 'Tabel omzet per tanggal selama 12 bulan, dibagi cash dan piutang.' },
       { path: '/laporan/analitik', label: 'Analitik', icon: LineChart, perm: 'laporan', desc: 'Kurva penjualan, laba, pembelian, hutang & piutang, dan top pelanggan.' },
