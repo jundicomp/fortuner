@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.26",
+    "tanggal": "2026-12-06",
+    "catatan": [
+      "Drill-down File (laporan CS/FO): tambah tombol Export Excel untuk rincian nota FO tsb.",
+      "Klik baris nota pada drill-down File → tampil struk Nota/SPK (gambar saja) untuk dilihat cepat."
+    ]
+  },
+  {
     "version": "1.3.25",
     "tanggal": "2026-12-06",
     "catatan": [

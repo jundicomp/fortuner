@@ -8,7 +8,8 @@ import { ChevronRight, Download, Info, Lock } from 'lucide-react';
 import { DataTable } from '@/components/table/DataTable';
 import { Modal } from '@/components/ui/Modal';
 import { DateRangeFilter, periodeLabel, rangeFor, type DateRange } from '@/components/table/DateRangeFilter';
-import { exportBook } from '@/components/table/exportXlsx';
+import { exportBook, exportXlsx } from '@/components/table/exportXlsx';
+import { NotaStrukModal } from '@/components/NotaStrukModal';
 import { TrendBars } from '@/components/TrendBars';
 import { ErrorBox, PageHeader } from '@/components/ui/Field';
 import { useAuth } from '@/auth/AuthContext';
@@ -287,8 +288,15 @@ interface FoNotaRes { nama: string; from: string; to: string; total_file: number
 function FoNotaModal({ cs, from, to, onClose }: { cs: Cs; from: string; to: string; onClose: () => void }) {
   const q = useQuery({ queryKey: ['report', 'cs_notas', cs.id, from, to], queryFn: () => api<FoNotaRes>('report.cs_notas', { cs_id: cs.id, from, to }) });
   const rows = q.data?.rows || [];
+  const [strukId, setStrukId] = useState('');
+  const ekspor = () => exportXlsx(
+    rows.map((r) => ({ 'No. Nota': r.nomor, Tanggal: r.created_at ? tglJam(r.created_at) : tgl(r.tanggal), Konsumen: r.customer, File: r.file, Nilai: r.total })),
+    `File_${cs.nama}_${from}_${to}.xlsx`, `File ${cs.nama}`.slice(0, 31),
+    { title: `Rincian file ${cs.nama}`, subtitle: periodeLabel(from, to), money: ['Nilai'], totals: { 'No. Nota': `Total ${rows.length} nota`, File: rows.reduce((a, r) => a + r.file, 0), Nilai: rows.reduce((a, r) => a + r.total, 0) } },
+  );
   return (
-    <Modal open onClose={onClose} size="lg" title={`File ${cs.nama}`} subtitle={<>{periodeLabel(from, to)} · {nf(cs.nota)} nota · <b>{nf(q.data?.total_file ?? cs.file)} file</b></>}>
+    <Modal open onClose={onClose} size="lg" title={`File ${cs.nama}`} subtitle={<>{periodeLabel(from, to)} · {nf(cs.nota)} nota · <b>{nf(q.data?.total_file ?? cs.file)} file</b></>}
+      footer={<button className="btn btn-primary" disabled={!rows.length} onClick={ekspor}><Download size={16} />Export Excel</button>}>
       {q.isLoading ? <p className="py-6 text-center text-sm text-muted">Memuat…</p> : !rows.length ? <p className="py-6 text-center text-sm text-muted">Tidak ada nota pada periode ini.</p> : (
         <div className="overflow-x-auto">
           <table className="tbl w-full min-w-[520px] text-[13px]">
@@ -300,8 +308,8 @@ function FoNotaModal({ cs, from, to, onClose }: { cs: Cs; from: string; to: stri
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-t border-line">
-                  <td className="px-3 py-2 font-mono text-xs font-semibold">{r.nomor}</td>
+                <tr key={r.id} className="cursor-pointer border-t border-line hover:bg-sunk" title="Lihat struk Nota/SPK" onClick={() => setStrukId(r.id)}>
+                  <td className="px-3 py-2 font-mono text-xs font-semibold text-brand">{r.nomor}</td>
                   <td className="px-3 py-2 text-muted">{r.created_at ? tglJam(r.created_at) : tgl(r.tanggal)}</td>
                   <td className="px-3 py-2">{r.customer}</td>
                   <td className="px-3 py-2 text-right"><b className="num">{nf(r.file)}</b></td>
@@ -319,6 +327,7 @@ function FoNotaModal({ cs, from, to, onClose }: { cs: Cs; from: string; to: stri
           </table>
         </div>
       )}
+      {strukId && <NotaStrukModal orderId={strukId} onClose={() => setStrukId('')} />}
     </Modal>
   );
 }
