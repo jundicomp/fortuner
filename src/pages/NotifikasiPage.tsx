@@ -15,7 +15,7 @@ import { nf, tglJam } from '@/lib/format';
 
 interface NItem {
   id: string; created_at: string; tipe: string; judul: string; detail: string; nominal: number; scope: string;
-  oleh: string; tindakan: string; ref_tabel: string; ref_id: string; baru: boolean; masih_tindakan: boolean;
+  oleh: string; tindakan: string; ref_tabel: string; ref_id: string; baru: boolean; masih_tindakan: boolean; setuju: string; setuju_at: string;
 }
 interface NData { items: NItem[]; bisa_putuskan: boolean; belum_dibaca: number; perlu_tindakan: number; read_at: string }
 
@@ -83,6 +83,8 @@ export function NotifikasiPage() {
     { id: 'status', accessorFn: (r) => statusOf(r.tipe)[0], header: 'Status', meta: { filter: 'select' }, cell: (c) => <span className={`pill ${statusOf(c.row.original.tipe)[1]}`}>{c.getValue()}</span> },
     { id: 'menunggu', accessorFn: (r) => (r.masih_tindakan ? Date.now() - new Date(r.created_at).getTime() : -1), header: 'Lama menunggu', meta: { align: 'right' },
       cell: (c) => (c.row.original.masih_tindakan ? <span className="pill pill-warn">{sejak(c.row.original.created_at)}</span> : <span className="text-muted/50">–</span>) },
+    { accessorKey: 'setuju', header: 'Disetujui oleh', meta: { filter: 'select', hideOnCard: true }, cell: (c) => (c.getValue() ? <span className="text-[13px]">{c.getValue()}</span> : <span className="text-muted/50">–</span>) },
+    { accessorKey: 'setuju_at', header: 'Disetujui (tgl & jam)', meta: { hideOnCard: true }, cell: (c) => (c.getValue() ? <span className="num whitespace-nowrap text-xs">{tglJam(c.getValue())}</span> : <span className="text-muted/50">–</span>) },
     { id: 'tindakan', header: 'Tindakan', enableSorting: false, meta: { noExport: true, hideOnCard: true }, cell: (c) => {
       const it = c.row.original;
       if (!it.masih_tindakan || !bisa) return <span className="text-muted/50">–</span>;

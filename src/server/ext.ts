@@ -1417,13 +1417,26 @@ export function makeExt(h: Helpers) {
         const inR = (t: unknown) => (!from || str(t).slice(0, 10) >= from) && (!to || str(t).slice(0, 10) <= to);
         const open = openActions(c);
         const bisa = can(c, 'notifikasi', 'ubah') && pemutus(c);
+        // Siapa yang menyetujui/mengecek + kapan, diambil dari dokumen asal tiap notifikasi.
+        const byT: Record<string, Record<string, Row>> = {};
+        const tbl = (t: string) => { if (!byT[t]) { try { byT[t] = byId(c.s.all(t)); } catch { byT[t] = {}; } } return byT[t]; };
+        const approver = (tabel: string, id: string): [string, string] => {
+          const rec = tbl(tabel)[id]; if (!rec) return ['', ''];
+          const oid = str(rec.cek_oleh || rec.dibayar_oleh || rec.diputus_oleh || rec.batal_oleh);
+          const at = str(rec.cek_at || rec.dibayar_at || rec.diputus_at || rec.batal_at);
+          return [users[oid] || '', at];
+        };
         const all = c.s.all('events').filter((e) => evVisible(c, e) && inR(e.created_at)).sort((a, b) => str(b.created_at).localeCompare(str(a.created_at)));
-        const items = all.slice(0, 1000).map((e) => ({
-          id: str(e.id), created_at: str(e.created_at), tipe: str(e.tipe), judul: str(e.judul), detail: str(e.detail), nominal: num(e.nominal), scope: str(e.scope),
-          oleh: users[str(e.aktor_id)] || '', tindakan: str(e.tindakan), ref_tabel: str(e.ref_tabel), ref_id: str(e.ref_id),
-          baru: str(e.created_at) > readAt && str(e.aktor_id) !== me,
-          masih_tindakan: !!str(e.tindakan) && open.has(`${str(e.ref_tabel)}:${str(e.ref_id)}`),
-        }));
+        const items = all.slice(0, 1000).map((e) => {
+          const [setuju, setuju_at] = str(e.ref_tabel) ? approver(str(e.ref_tabel), str(e.ref_id)) : ['', ''];
+          return {
+            id: str(e.id), created_at: str(e.created_at), tipe: str(e.tipe), judul: str(e.judul), detail: str(e.detail), nominal: num(e.nominal), scope: str(e.scope),
+            oleh: users[str(e.aktor_id)] || '', tindakan: str(e.tindakan), ref_tabel: str(e.ref_tabel), ref_id: str(e.ref_id),
+            baru: str(e.created_at) > readAt && str(e.aktor_id) !== me,
+            masih_tindakan: !!str(e.tindakan) && open.has(`${str(e.ref_tabel)}:${str(e.ref_id)}`),
+            setuju, setuju_at,
+          };
+        });
         return { items, bisa_putuskan: bisa, belum_dibaca: all.filter((e) => str(e.created_at) > readAt && str(e.aktor_id) !== me).length, perlu_tindakan: bisa ? items.filter((i) => i.masih_tindakan).length : 0, read_at: readAt };
       },
     },

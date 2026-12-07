@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.40",
+    "tanggal": "2026-12-07",
+    "catatan": [
+      "Notifikasi: tambah kolom Disetujui oleh (akun yang menyetujui/mengecek) dan Disetujui (tgl & jam), diambil dari dokumen asal tiap notifikasi. Belum disetujui tampil tanda –.",
+      "Tidak ada perubahan tabel — tidak perlu setup()."
+    ]
+  },
+  {
     "version": "1.3.39",
     "tanggal": "2026-12-07",
     "catatan": [
