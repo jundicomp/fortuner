@@ -1133,10 +1133,14 @@ export function makeExt(h: Helpers) {
         const from = str(p.from), to = str(p.to);
         const names = accNames(c), users = userNames(c);
         const inR = (t: unknown) => (!from || str(t) >= from) && (!to || str(t) <= to);
-        const transfers = c.s.all('fund_transfers').filter((f) => inR(f.tanggal))
+        // Baca riwayat secara defensif: kalau salah satu sheet belum ada / bermasalah, dropdown akun tetap terisi.
+        let ftRows: Row[] = [], rcRows: Row[] = [];
+        try { ftRows = c.s.all('fund_transfers'); } catch { /* sheet belum dibuat */ }
+        try { rcRows = c.s.all('reconciliations'); } catch { /* sheet belum dibuat */ }
+        const transfers = ftRows.filter((f) => inR(f.tanggal))
           .map((f): Row => ({ ...f, dari_nama: names[str(f.dari)] || str(f.dari), ke_nama: names[str(f.ke)] || str(f.ke), oleh: users[str(f.created_by)] || '', batal_oleh_nama: users[str(f.batal_oleh)] || '' }))
           .sort((a, b) => (str(b.tanggal) + str(b.created_at)).localeCompare(str(a.tanggal) + str(a.created_at)));
-        const recons = c.s.all('reconciliations').filter((r) => inR(r.tanggal))
+        const recons = rcRows.filter((r) => inR(r.tanggal))
           .map((r): Row => ({ ...r, akun_nama: names[str(r.akun)] || str(r.akun), oleh: users[str(r.created_by)] || '' }))
           .sort((a, b) => str(b.created_at).localeCompare(str(a.created_at)));
         const per = isYmd(str(p.per)) && str(p.per) <= today(c) ? str(p.per) : today(c);

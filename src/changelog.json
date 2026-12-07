@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.37",
+    "tanggal": "2026-12-07",
+    "catatan": [
+      "Pindah Dana: perbaikan agar dropdown Dari/Ke selalu terisi. Dulu kalau pembacaan riwayat (pindah dana/rekonsiliasi) gagal, seluruh data form ikut kosong; sekarang pembacaan riwayat diamankan sehingga daftar akun tetap muncul.",
+      "Tidak ada perubahan tabel — tidak perlu setup()."
+    ]
+  },
+  {
     "version": "1.3.36",
     "tanggal": "2026-12-07",
     "catatan": [
