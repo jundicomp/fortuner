@@ -13,7 +13,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/auth/AuthContext';
 import { nf, tgl, tglJam } from '@/lib/format';
 
-interface RRow { key: string; waktu: string; tanggal: string; jenis: string; keterangan: string; nominal: number; masuk: number; keluar: number; oleh: string; status: string; tone: string; aksi: '' | 'setoran' | 'cek' | 'titip'; ref_tabel: string; ref_id: string; bukti?: string; extra?: TitipRow['extra'] }
+interface RRow { key: string; waktu: string; tanggal: string; jenis: string; keterangan: string; nominal: number; masuk: number; keluar: number; oleh: string; status: string; tone: string; aksi: '' | 'setoran' | 'cek' | 'titip'; ref_tabel: string; ref_id: string; bukti?: string; extra?: TitipRow['extra']; nomor?: string; setuju?: string; setuju_at?: string }
 interface RData { tab: string; tabs: { key: string; label: string; jumlah: number }[]; rows: RRow[]; bisa_putuskan: boolean }
 const JENIS: Record<string, string> = { Titipan: 'bg-sky-100 text-sky-800', Setoran: 'bg-amber-100 text-amber-800', 'Kas kecil': 'bg-orange-100 text-orange-800', 'Pindah dana': 'bg-blue-100 text-blue-800', Pengeluaran: 'bg-red-100 text-red-800', 'Bayar bon': 'bg-red-100 text-red-800', Rekonsiliasi: 'bg-purple-100 text-purple-800', Penjualan: 'bg-emerald-100 text-emerald-800' };
 const TONE: Record<string, string> = { ok: 'pill-ok', warn: 'pill-warn', bad: 'pill-bad', mute: 'pill-mute', brand: 'pill-brand' };
@@ -35,6 +35,7 @@ export function RiwayatPage() {
   const cols: ColumnDef<RRow, any>[] = [
     { accessorKey: 'waktu', header: 'Waktu', cell: (c) => <span className="num whitespace-nowrap text-xs">{c.getValue() ? tglJam(c.getValue()) : tgl(c.row.original.tanggal)}</span> },
     { accessorKey: 'jenis', header: 'Jenis', meta: { filter: 'select' }, cell: (c) => <span className={`pill ${JENIS[c.getValue()] || 'pill-mute'}`}>{c.getValue()}</span> },
+    { accessorKey: 'nomor', header: 'Nomor', meta: { hideOnCard: true }, cell: (c) => (c.getValue() ? <span className="font-mono text-xs">{c.getValue()}</span> : <span className="text-muted/50">–</span>) },
     { accessorKey: 'keterangan', header: 'Keterangan', cell: (c) => <span className="flex items-center gap-2 text-[13px]">{c.row.original.bukti && <BuktiThumb src={c.row.original.bukti} className="h-10 w-9" />}<span>{c.getValue()}</span></span> },
     ...(masukKeluar ? [
       { accessorKey: 'masuk', header: 'Masuk', meta: { align: 'right', money: true, total: true }, cell: (c: any) => (c.getValue() ? <span className="text-ok">{nf(c.getValue())}</span> : '') },
@@ -48,6 +49,8 @@ export function RiwayatPage() {
       if (r.aksi === 'cek') { const t = { tabel: r.ref_tabel, id: r.ref_id, judul: r.keterangan, nominal: r.nominal }; return <span className="flex gap-1"><button className="btn btn-sm px-2 text-xs" onClick={() => setCek({ ...t, status: 'sesuai' })}>Sesuai</button><button className="btn btn-sm px-2 text-xs text-bad" onClick={() => setCek({ ...t, status: 'bermasalah' })}>Bermasalah</button></span>; }
       return r.status === '–' ? <span className="text-muted">–</span> : <span className={`pill ${TONE[r.tone] || 'pill-mute'}`}>{r.status}</span>;
     } },
+    { accessorKey: 'setuju', header: 'Disetujui oleh', meta: { filter: 'select', hideOnCard: true }, cell: (c) => (c.getValue() ? <span className="text-[13px]">{c.getValue()}</span> : <span className="text-muted/50">–</span>) },
+    { accessorKey: 'setuju_at', header: 'Disetujui (tgl & jam)', meta: { hideOnCard: true }, cell: (c) => (c.getValue() ? <span className="num whitespace-nowrap text-xs">{tglJam(c.getValue())}</span> : <span className="text-muted/50">–</span>) },
   ];
 
   return (

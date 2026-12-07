@@ -186,7 +186,7 @@ export function makeExt(h: Helpers) {
     c.s.all('refunds').forEach((r) => { if (r.status === 'menunggu' || r.status === 'siap') set.add('refunds:' + str(r.id)); });
     return set;
   }
-  interface RRow { key: string; waktu: string; tanggal: string; jenis: string; keterangan: string; nominal: number; masuk: number; keluar: number; oleh: string; status: string; tone: string; aksi: '' | 'setoran' | 'cek' | 'titip'; ref_tabel: string; ref_id: string; bukti?: string; extra?: Row }
+  interface RRow { key: string; waktu: string; tanggal: string; jenis: string; keterangan: string; nominal: number; masuk: number; keluar: number; oleh: string; status: string; tone: string; aksi: '' | 'setoran' | 'cek' | 'titip'; ref_tabel: string; ref_id: string; bukti?: string; extra?: Row; nomor?: string; setuju?: string; setuju_at?: string }
   /** Riwayat gabungan gerakan uang. Tab mengikuti hak akses: pemegang Pindah dana melihat semua, kasir hanya laci/setoran/kas kecil. */
   function riwayat(c: ExtCtx, tab: string, from: string, to: string) {
     needAny(c, [['kas', 'lihat'], ['pengeluaran.titip', 'lihat']]);
@@ -199,24 +199,24 @@ export function makeExt(h: Helpers) {
     const open = openActions(c);
     const inR = (t: unknown) => (!from || str(t) >= from) && (!to || str(t) <= to);
     const cekInfo = (r: Row): [string, string] => !bool(r.perlu_cek) ? ['–', ''] : str(r.cek_status) === 'sesuai' ? [`Sesuai · ${users[str(r.cek_oleh)] || ''}`, 'ok'] : str(r.cek_status) === 'bermasalah' ? [`Bermasalah · ${str(r.cek_catatan)}`, 'bad'] : ['Perlu dicek', 'warn'];
-    const mk = (r: Partial<RRow> & { key: string }): RRow => ({ waktu: '', tanggal: '', jenis: '', keterangan: '', nominal: 0, masuk: 0, keluar: 0, oleh: '', status: '–', tone: '', aksi: '', ref_tabel: '', ref_id: '', ...r });
+    const mk = (r: Partial<RRow> & { key: string }): RRow => ({ waktu: '', tanggal: '', jenis: '', keterangan: '', nominal: 0, masuk: 0, keluar: 0, oleh: '', status: '–', tone: '', aksi: '', ref_tabel: '', ref_id: '', nomor: '', setuju: '', setuju_at: '', ...r });
     const ST: Record<string, [string, string]> = { menunggu: ['Menunggu', 'warn'], diterima: ['Diterima', 'ok'], ditolak: ['Ditolak', 'bad'], dibatalkan: ['Dibatalkan', 'mute'] };
     const setoran = (onlyMine: boolean) => c.s.all('cash_handovers').filter((h) => !onlyMine || h.kasir_id === me).map((h) => mk({
       key: 'cash_handovers:' + h.id, waktu: str(h.created_at), tanggal: str(h.tanggal), jenis: 'Setoran', keterangan: `${names[LACI + str(h.kasir_id)] || 'Laci'} → ${KAS_OWNER}${h.catatan ? ` · "${str(h.catatan)}"` : ''}${h.catatan_owner ? ` · owner: "${str(h.catatan_owner)}"` : ''}`,
       nominal: num(h.nominal), keluar: num(h.nominal), oleh: users[str(h.kasir_id)] || '', status: ST[str(h.status)]?.[0] || str(h.status), tone: ST[str(h.status)]?.[1] || '',
-      aksi: decide && h.status === 'menunggu' ? 'setoran' : '', ref_tabel: 'cash_handovers', ref_id: str(h.id) }));
+      aksi: decide && h.status === 'menunggu' ? 'setoran' : '', ref_tabel: 'cash_handovers', ref_id: str(h.id), setuju: users[str(h.diputus_oleh)] || '', setuju_at: str(h.diputus_at) }));
     const fundRow = (f: Row, view?: string) => {
       const [cs, ct] = cekInfo(f);
       const masuk = view && f.ke === view ? num(f.nominal) : 0, keluar = view && f.dari === view ? num(f.nominal) + num(f.biaya_admin) : 0;
       return mk({ key: 'fund_transfers:' + f.id, waktu: str(f.created_at), tanggal: str(f.tanggal), jenis: f.dari === KAS_KECIL || f.ke === KAS_KECIL ? 'Kas kecil' : 'Pindah dana',
         keterangan: `${str(f.jenis)}: ${names[str(f.dari)] || f.dari} → ${names[str(f.ke)] || f.ke} · ${str(f.keterangan)}`, nominal: num(f.nominal), masuk, keluar, oleh: users[str(f.created_by)] || '',
         status: bool(f.batal) ? 'Batal' : bool(f.perlu_cek) ? cs : 'Sah', tone: bool(f.batal) ? 'bad' : bool(f.perlu_cek) ? ct : 'ok',
-        aksi: decide && open.has('fund_transfers:' + f.id) ? 'cek' : '', ref_tabel: 'fund_transfers', ref_id: str(f.id) });
+        aksi: decide && open.has('fund_transfers:' + f.id) ? 'cek' : '', ref_tabel: 'fund_transfers', ref_id: str(f.id), setuju: users[str(f.cek_oleh)] || '', setuju_at: str(f.cek_at) });
     };
     const kasKecil = () => [
       ...c.s.all('petty_cash').filter((r) => !bool(r.deleted)).map((r) => { const [cs, ct] = cekInfo(r); return mk({ key: 'petty_cash:' + r.id, waktu: str(r.created_at), tanggal: str(r.tanggal), jenis: 'Kas kecil',
         keterangan: `${num(r.masuk) ? 'Masuk' : 'Keluar'}: ${str(r.item)}${r.keterangan ? ` · ${str(r.keterangan)}` : ''}`, nominal: num(r.masuk) || num(r.keluar), masuk: num(r.masuk), keluar: num(r.keluar), oleh: users[str(r.created_by)] || '',
-        status: cs, tone: ct, aksi: decide && open.has('petty_cash:' + r.id) ? 'cek' : '', ref_tabel: 'petty_cash', ref_id: str(r.id) }); }),
+        status: cs, tone: ct, aksi: decide && open.has('petty_cash:' + r.id) ? 'cek' : '', ref_tabel: 'petty_cash', ref_id: str(r.id), setuju: users[str(r.cek_oleh)] || '', setuju_at: str(r.cek_at) }); }),
       ...c.s.all('fund_transfers').filter((f) => f.dari === KAS_KECIL || f.ke === KAS_KECIL).map((f) => fundRow(f, KAS_KECIL)),
     ];
     const pengeluaran = () => {
@@ -244,18 +244,20 @@ export function makeExt(h: Helpers) {
     const custs = byId(c.s.all('customers'));
     const refundRows = (onlyMine: boolean) => c.s.all('refunds').filter((r) => !onlyMine || r.kasir_id === me || r.created_by === me).map((r) => mk({ key: 'refunds:' + r.id, waktu: str(r.dibayar_at || r.created_at), tanggal: str(r.dibayar_at).slice(0, 10) || str(r.tanggal), jenis: 'Refund',
       keterangan: `${str(r.nomor)} · ${str(custs[str(r.customer_id)]?.nama)} · ${r.sumber === 'deposit' ? 'pencairan deposit' : 'pembatalan'} · ${str(r.cara)}${r.status === 'dibayar' ? ` dari ${r.kasir_id ? names[LACI + str(r.kasir_id)] || 'laci' : names[str(r.method_id)] || ''} ke ${str(r.penerima)}` : ''}`,
-      nominal: num(r.nominal), keluar: r.status === 'dibayar' ? num(r.nominal) : 0, oleh: users[str(r.dibayar_oleh || r.created_by)] || '', status: RF[str(r.status)]?.[0] || str(r.status), tone: RF[str(r.status)]?.[1] || '', ref_tabel: 'refunds', ref_id: str(r.id), bukti: str(r.bukti) }));
+      nominal: num(r.nominal), keluar: r.status === 'dibayar' ? num(r.nominal) : 0, oleh: users[str(r.dibayar_oleh || r.created_by)] || '', status: RF[str(r.status)]?.[0] || str(r.status), tone: RF[str(r.status)]?.[1] || '', ref_tabel: 'refunds', ref_id: str(r.id), bukti: str(r.bukti),
+      nomor: str(r.nomor), setuju: users[str(r.dibayar_oleh || r.diputus_oleh)] || '', setuju_at: str(r.dibayar_at || r.diputus_at) }));
     const depositRows = (onlyMine: boolean) => c.s.all('deposit_moves').filter((m) => m.jenis === 'topup' && (!onlyMine || m.kasir_id === me)).map((m) => mk({ key: 'deposit_moves:' + m.id, waktu: str(m.created_at), tanggal: str(m.tanggal), jenis: 'Deposit',
-      keterangan: `${str(m.nomor)} · ${str(custs[str(m.customer_id)]?.nama)} · titip di muka · ${m.kasir_id ? names[LACI + str(m.kasir_id)] || 'laci' : names[str(m.method_id)] || ''}`, nominal: num(m.masuk), masuk: num(m.masuk), oleh: users[str(m.created_by)] || '', status: 'Masuk', tone: 'ok', ref_tabel: 'deposit_moves', ref_id: str(m.id), bukti: str(m.bukti) }));
+      keterangan: `${str(m.nomor)} · ${str(custs[str(m.customer_id)]?.nama)} · titip di muka · ${m.kasir_id ? names[LACI + str(m.kasir_id)] || 'laci' : names[str(m.method_id)] || ''}`, nominal: num(m.masuk), masuk: num(m.masuk), oleh: users[str(m.created_by)] || '', status: 'Masuk', tone: 'ok', ref_tabel: 'deposit_moves', ref_id: str(m.id), bukti: str(m.bukti), nomor: str(m.nomor) }));
     const BT: Record<string, [string, string]> = { menunggu: ['Menunggu persetujuan', 'warn'], disetujui: ['Disetujui', 'ok'], ditolak: ['Ditolak', 'bad'] };
     const batalRows = () => c.s.all('cancellations').map((x) => mk({ key: 'cancellations:' + x.id, waktu: str(x.diputus_at || x.created_at), tanggal: str(x.tanggal), jenis: 'Pembatalan',
-      keterangan: `${str(x.nomor)} · ${str(custs[str(x.customer_id)]?.nama)} · "${str(x.alasan).slice(0, 60)}"`, nominal: num(x.nilai_batal) || num(x.nilai_item), oleh: users[str(x.created_by)] || '', status: BT[str(x.status)]?.[0] || str(x.status), tone: BT[str(x.status)]?.[1] || '', ref_tabel: 'cancellations', ref_id: str(x.id) }));
+      keterangan: `${str(x.nomor)} · ${str(custs[str(x.customer_id)]?.nama)} · "${str(x.alasan).slice(0, 60)}"`, nominal: num(x.nilai_batal) || num(x.nilai_item), oleh: users[str(x.created_by)] || '', status: BT[str(x.status)]?.[0] || str(x.status), tone: BT[str(x.status)]?.[1] || '', ref_tabel: 'cancellations', ref_id: str(x.id),
+      nomor: str(x.nomor), setuju: users[str(x.diputus_oleh)] || '', setuju_at: str(x.diputus_at) }));
     const laciSaya = () => {
       const tn = tunaiMethod(c), myLaci = LACI + me;
       const orders = byId(c.s.all('orders'));
       return [
         ...c.s.all('payments').filter((x) => tn && x.method_id === tn.id && x.kasir_id === me).map((x) => mk({ key: 'payments:' + x.id, waktu: str(x.created_at), tanggal: str(x.tanggal), jenis: 'Penjualan',
-          keterangan: `${str(orders[str(x.order_id)]?.nomor)} · tunai`, nominal: num(x.nominal), masuk: num(x.nominal), oleh: users[me] || '', status: '–', ref_tabel: 'payments', ref_id: str(x.id) })),
+          keterangan: `${str(orders[str(x.order_id)]?.nomor)} · tunai`, nominal: num(x.nominal), masuk: num(x.nominal), oleh: users[me] || '', status: '–', ref_tabel: 'payments', ref_id: str(x.id), nomor: str(orders[str(x.order_id)]?.nomor) })),
         ...setoran(true).map((r) => ({ ...r, keluar: r.status === 'Diterima' ? r.nominal : 0 })),
         ...c.s.all('fund_transfers').filter((f) => f.dari === myLaci || f.ke === myLaci).map((f) => fundRow(f, myLaci)),
         ...refundRows(false).filter((r) => c.s.all('refunds').some((x) => x.id === r.ref_id && x.kasir_id === me && x.status === 'dibayar')),
