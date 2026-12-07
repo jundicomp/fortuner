@@ -83,7 +83,8 @@ export function NotifikasiPage() {
     { id: 'status', accessorFn: (r) => statusOf(r.tipe)[0], header: 'Status', meta: { filter: 'select' }, cell: (c) => <span className={`pill ${statusOf(c.row.original.tipe)[1]}`}>{c.getValue()}</span> },
     { id: 'menunggu', accessorFn: (r) => (r.masih_tindakan ? Date.now() - new Date(r.created_at).getTime() : -1), header: 'Lama menunggu', meta: { align: 'right' },
       cell: (c) => (c.row.original.masih_tindakan ? <span className="pill pill-warn">{sejak(c.row.original.created_at)}</span> : <span className="text-muted/50">–</span>) },
-    { accessorKey: 'setuju', header: 'Disetujui oleh', meta: { filter: 'select', hideOnCard: true }, cell: (c) => (c.getValue() ? <span className="text-[13px]">{c.getValue()}</span> : <span className="text-muted/50">–</span>) },
+    { id: 'setuju', accessorFn: (r) => (r.tipe === 'batal_cepat' ? 'Otomatis (jalur cepat)' : r.setuju), header: 'Disetujui oleh', meta: { filter: 'select', hideOnCard: true },
+      cell: (c) => (c.row.original.tipe === 'batal_cepat' ? <span className="text-xs text-muted">Otomatis (jalur cepat)</span> : c.row.original.setuju ? <span className="text-[13px]">{c.row.original.setuju}</span> : <span className="text-muted/50">–</span>) },
     { accessorKey: 'setuju_at', header: 'Disetujui (tgl & jam)', meta: { hideOnCard: true }, cell: (c) => (c.getValue() ? <span className="num whitespace-nowrap text-xs">{tglJam(c.getValue())}</span> : <span className="text-muted/50">–</span>) },
     { id: 'tindakan', header: 'Tindakan', enableSorting: false, meta: { noExport: true, hideOnCard: true }, cell: (c) => {
       const it = c.row.original;
