@@ -135,8 +135,9 @@ export function makeExt(h: Helpers) {
     const tn = tunaiMethod(c);
     if (!tn) return [];
     const pre = `1100:${str(tn.id)}:`;
+    // Laci tampil untuk kasir aktif, atau siapa pun yang masih punya SALDO laci (mis. bekas kasir / FO yang pernah terima tunai & belum disetor)
+    // agar lacinya bisa dikosongkan dulu. Begitu saldo 0 dan bukan kasir aktif, laci otomatis hilang dari tampilan.
     const withSaldo = new Set(Object.keys(rows).filter((k) => k.startsWith(pre) && Math.round(num(rows[k]))).map((k) => k.slice(pre.length)));
-    c.s.all('payments').forEach((p) => { if (p.method_id === tn.id && str(p.kasir_id)) withSaldo.add(str(p.kasir_id)); });
     return c.s.all('users').filter((u) => (u.role === 'kasir' && bool(u.aktif)) || withSaldo.has(str(u.id)));
   }
   /**

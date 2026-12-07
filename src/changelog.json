@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.36",
+    "tanggal": "2026-12-07",
+    "catatan": [
+      "Laci kasir: kartu/laci kini hanya tampil untuk kasir aktif, atau siapa pun yang masih punya saldo laci. Jadi akun non-kasir (mis. FO) yang dulu pernah terima tunai tidak lagi memunculkan laci kosong — begitu saldonya dikosongkan (disetor/pindah dana ke Kas owner), lacinya otomatis hilang.",
+      "Untuk memindahkan sisa saldo laci non-kasir: Keuangan › Pindah Dana → Dari: laci tsb, Ke: Kas owner."
+    ]
+  },
+  {
     "version": "1.3.35",
     "tanggal": "2026-12-07",
     "catatan": [
