@@ -28,7 +28,7 @@ interface Deps {
   checkPassword: (c: any, password: unknown) => void;
   recalcOrder: (c: any, orderId: string) => void;
   orderDetail: (c: any, id: string) => unknown;
-  ext: { emit: (c: any, e: any) => void; trial: (c: any, from: string, to: string) => { rows: { kode: string; saldo_akhir: number }[] } };
+  ext: { emit: (c: any, e: any) => void; trial: (c: any, from: string, to: string) => { rows: { kode: string; saldo_akhir: number }[] }; assertKasCukup: (c: any, akunId: unknown, nominal: number) => void };
 }
 
 export const DEPOSIT = 'deposit';
@@ -378,6 +378,7 @@ export function makeBatal(d: Deps) {
           if (!str(p.bukti)) fail('VALIDATION', 'Lampirkan foto bukti transfer.');
         }
         if (!str(p.penerima)) fail('VALIDATION', 'Isi nama penerima uang.');
+        if (!kasirId) ext.assertKasCukup(c, methodId, num(r0.nominal)); // dari kas owner / rekening bank (laci kasir sudah dicek di atas)
         checkPassword(c, p.password);
         return c.s.withLock(() => {
           const r = c.s.all('refunds').find((x) => x.id === p.id)!;

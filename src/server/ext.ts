@@ -159,6 +159,20 @@ export function makeExt(h: Helpers) {
     const kasirIds = new Set(c.s.all('users').filter((u) => u.role === 'kasir').map((u) => str(u.id)));
     return list.filter((a) => (a.jenis === 'laci' && (a.user_id === me || (can(c, 'kas') && kasirIds.has(str(a.user_id))))) || (a.jenis === 'kas_kecil' && can(c, 'kas')) || (a.jenis !== 'laci' && a.jenis !== 'kas_kecil' && (can(c, 'pengeluaran') || can(c, 'hutang') || can(c, 'pembelian'))));
   }
+  /** Saldo satu akun kas/bank/laci/kas kecil saat ini (id sesuai kasList: method id, LACI+userId, atau kas_kecil). */
+  function kasSaldoOf(c: ExtCtx, akunId: unknown) {
+    const a = kasList(c, today(c)).find((x) => x.id === str(akunId));
+    return a ? a.saldo : null;
+  }
+  /** Cegah pengeluaran bila saldo akun 0/minus atau kurang dari nominal. akunId: id kasList. */
+  function assertKasCukup(c: ExtCtx, akunId: unknown, nominal: number) {
+    const a = kasList(c, today(c)).find((x) => x.id === str(akunId));
+    if (!a) return; // akun di luar kasList (mis. deposit konsumen) tidak dibatasi di sini
+    const n = Math.round(num(nominal));
+    if (n > a.saldo) fail('VALIDATION', a.saldo <= 0
+      ? `Saldo ${a.nama} Rp ${fmt(a.saldo)} (kosong/minus) — tidak bisa mengeluarkan uang dari sini.`
+      : `Saldo ${a.nama} tidak cukup — tersedia Rp ${fmt(a.saldo)}, dibutuhkan Rp ${fmt(n)}.`);
+  }
   /** Transaksi yang menunggu keputusan owner: setoran menunggu + kas kecil yang perlu dicek. Kunci "tabel:id". */
   function openActions(c: ExtCtx) {
     const set = new Set<string>();
@@ -395,6 +409,14 @@ export function makeExt(h: Helpers) {
       const ls = lines.filter((l) => Math.round(l.d) || Math.round(l.k)).map((l) => ({ akun: l.akun, d: Math.round(l.d), k: Math.round(l.k) }));
       if (ls.length) E.push({ tanggal: str(tanggal).slice(0, 10), ref, sumber, keterangan, lines: ls });
     };
+    // ---- saldo awal kas & bank (modal): uang yang sudah ada sebelum pakai aplikasi, Dr kas/bank, Cr 3100 Modal. Mencegah saldo minus. ----
+    methods.forEach((m) => {
+      const awal = num(m.saldo_awal);
+      if (!awal) return;
+      const tg = isYmd(str(m.saldo_awal_tgl)) ? str(m.saldo_awal_tgl) : '2000-01-01';
+      add(tg, 'SALDO AWAL', 'saldo awal', `Saldo awal ${str(m.nama)}`,
+        awal > 0 ? [{ akun: kas(m.id), d: awal, k: 0 }, { akun: '3100', d: 0, k: awal }] : [{ akun: '3100', d: -awal, k: 0 }, { akun: kas(m.id), d: 0, k: -awal }]);
+    });
     const orders = c.s.all('orders');
     const oById = byId(orders);
     orders.forEach((o) => { if (!bool(o.batal) && num(o.total)) add(str(o.tanggal), str(o.nomor), 'nota', `Penjualan ${str(o.nomor)}`, [{ akun: '1200', d: num(o.total), k: 0 }, { akun: '4100', d: 0, k: num(o.total) }]); });
@@ -681,6 +703,7 @@ export function makeExt(h: Helpers) {
           const mats = byId(c.s.all('materials'));
           items.forEach((i: any) => { if (!mats[i.material_id]) fail('VALIDATION', 'Ada bahan yang tidak dikenal.'); if (!(i.qty_beli > 0) || !(i.harga_beli > 0)) fail('VALIDATION', `Isi jumlah dan harga untuk ${str(mats[i.material_id].nama)}.`); });
           const total = items.reduce((s: number, i: any) => s + Math.round(i.qty_beli * i.harga_beli), 0);
+          if (cara === 'lunas') assertKasCukup(c, str(r.method_id), total);
           const id = newId(c.env, 'pur');
           const cat = c.s.all('expense_categories').find((x) => x.jenis === 'bahan');
           const ringkas = items.map((i: any) => `${str(mats[i.material_id].nama)} ${i.qty_beli} ${i.satuan_beli || mats[i.material_id].satuan}`).join(', ');
@@ -1135,6 +1158,9 @@ export function makeExt(h: Helpers) {
         if (admin < 0) fail('VALIDATION', 'Biaya admin tidak boleh negatif.');
         const ket = str(r.keterangan).trim();
         if (!ket) fail('VALIDATION', 'Isi catatan / keterangan pindah dana.');
+        if (nominal + admin > dari.saldo) fail('VALIDATION', dari.saldo <= 0
+          ? `Saldo ${dari.nama} Rp ${fmt(dari.saldo)} (kosong/minus) — tidak bisa memindahkan dana dari sini.`
+          : `Saldo ${dari.nama} tidak cukup — tersedia Rp ${fmt(dari.saldo)}, dibutuhkan Rp ${fmt(nominal + admin)}.`);
         checkPassword(c, p.password);
         return c.s.withLock(() => {
           const jenis = jenisPindah(dari, ke);
@@ -1513,5 +1539,5 @@ export function makeExt(h: Helpers) {
       .sort((a, b) => a.stok / Math.max(1, a.stok_min) - b.stok / Math.max(1, b.stok_min));
   }
 
-  return { handlers, hooks, deductItem, move, productCost, buildJournal, pnl, trial, lowStock, emit, kasKecilSaldo, accNames };
+  return { handlers, hooks, deductItem, move, productCost, buildJournal, pnl, trial, lowStock, emit, kasKecilSaldo, accNames, kasSaldoOf, assertKasCukup };
 }

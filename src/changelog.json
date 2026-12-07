@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.3.35",
+    "tanggal": "2026-12-07",
+    "catatan": [
+      "Pencegahan saldo minus: kas/bank/laci tidak bisa dipakai mengeluarkan uang bila saldonya 0, minus, atau kurang dari nominal yang dibayar. Berlaku di Pengeluaran, Pembelian (lunas), Bayar hutang supplier, Pengeluaran lain, Pindah dana, Bayar dari laci, dan Refund.",
+      "Pesan error jelas menyebut saldo tersedia vs yang dibutuhkan. Validasi di server, jadi tidak bisa ditembus walau dari form mana pun.",
+      "Tidak ada perubahan tabel — tidak perlu jalankan setup()."
+    ]
+  },
+  {
+    "version": "1.3.34",
+    "tanggal": "2026-12-07",
+    "catatan": [
+      "Perbaikan keuangan: saldo kas/bank bisa minus karena aplikasi tidak tahu uang yang sudah ada SEBELUM mulai pakai aplikasi. Sekarang tiap Metode Bayar (Master Data › Metode Bayar) punya kolom \"Saldo awal\" — isi uang yang sudah ada di Kas owner / rekening bank, dan saldonya langsung benar.",
+      "Saldo awal dicatat sebagai Modal (akun 3100), bukan pendapatan — jadi tidak menggelembungkan laba. Bisa diberi tanggal mulai (opsional).",
+      "PENTING: versi ini menambah kolom baru di tabel metode pembayaran — jalankan setup() sekali di Apps Script. Fitur lama tetap aman walau setup() belum dijalankan (saldo awal dianggap 0)."
+    ]
+  },
+  {
     "version": "1.3.33",
     "tanggal": "2026-12-06",
     "catatan": [

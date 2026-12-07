@@ -101,11 +101,14 @@ export function PaymentMethodsPage() {
         { accessorKey: 'nama', header: 'Nama', cell: (c) => <span className="font-semibold">{c.getValue()}</span> },
         { accessorKey: 'jenis', header: 'Jenis', meta: { filter: 'select', filterLabel: (v) => ({ tunai: 'Tunai', transfer: 'Transfer', edc: 'EDC' } as Record<string, string>)[String(v)] || String(v) } },
         { accessorKey: 'rekening', header: 'Rekening' },
+        { accessorKey: 'saldo_awal', header: 'Saldo awal', meta: { align: 'right', money: true }, cell: (c) => (Number(c.getValue()) ? <span className="num text-muted">Rp {nf(Number(c.getValue()))}</span> : <span className="text-muted/50">—</span>) },
       ]}
       fields={[
         { key: 'nama', label: 'Nama', required: true },
         { key: 'jenis', label: 'Jenis', type: 'select', options: [{ value: 'tunai', label: 'Tunai' }, { value: 'transfer', label: 'Transfer' }, { value: 'edc', label: 'EDC' }] },
         { key: 'rekening', label: 'No. rekening / keterangan', full: true },
+        { key: 'saldo_awal', label: 'Saldo awal (Rp)', type: 'number', hint: 'Isi uang yang sudah ada di kas/rekening ini SEBELUM pakai aplikasi, biar saldo tidak minus. Masuk sebagai Modal, bukan pendapatan.' },
+        { key: 'saldo_awal_tgl', label: 'Tanggal saldo awal', placeholder: 'mis. 2026-01-01', hint: 'Opsional. Kosongkan jika ingin dihitung sejak awal.' },
       ]}
     />
   );

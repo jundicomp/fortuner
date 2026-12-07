@@ -734,6 +734,7 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
         }
         if (p.table === 'product_categories' && c.s.all('product_categories').some((x) => str(x.nama).toLowerCase() === str(r.nama).toLowerCase() && x.id !== r.id)) fail('VALIDATION', `Kategori ${r.nama} sudah ada.`);
         if (p.table === 'machines' && r.biaya_klik !== undefined) r.biaya_klik = Math.max(0, Number(String(r.biaya_klik).replace(',', '.')) || 0);
+        if (p.table === 'payment_methods' && r.saldo_awal !== undefined) r.saldo_awal = Math.round(Number(String(r.saldo_awal).replace(/[^\d-]/g, '')) || 0);
         delete r.created_at; delete r.created_by;
         Object.keys(r).forEach((k) => { if (typeof r[k] === 'string') r[k] = r[k].trim(); });
         let row: Row | null;
@@ -1746,6 +1747,7 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
       if (cara === 'lunas' && !c.s.all('payment_methods').some((m) => m.id === r.method_id)) fail('VALIDATION', 'Pilih metode pembayaran.');
       const isi = Number(r.isi_per_satuan) || 0;
       return c.s.withLock(() => {
+        if (cara === 'lunas') ext.assertKasCukup(c, str(r.method_id), total);
         const id = newId(c.env, 'exp');
         let billId = '';
         if (cara === 'hutang') {
@@ -1924,6 +1926,7 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
         if (nominal <= 0) fail('VALIDATION', 'Isi nominal.');
         if (nominal > Number((b as Row).sisa)) fail('VALIDATION', `Nominal melebihi sisa hutang (${Number((b as Row).sisa).toLocaleString('id-ID')}).`);
         if (!c.s.all('payment_methods').some((m) => m.id === p.method_id)) fail('VALIDATION', 'Pilih metode pembayaran.');
+        ext.assertKasCukup(c, str(p.method_id), nominal);
         const t = isYmd(str(p.tanggal)) && str(p.tanggal) <= c.env.today() ? str(p.tanggal) : c.env.today();
         c.s.insert('bill_payments', { id: newId(c.env, 'bpy'), bill_id: (b as Row).id, tanggal: t, nominal, method_id: str(p.method_id), keterangan: str(p.keterangan), ...stamp(c, true) });
         const terbayar = c.s.all('bill_payments').filter((x) => x.bill_id === (b as Row).id).reduce((a, x) => a + Number(x.nominal || 0), 0);
@@ -1984,6 +1987,7 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
       const tanggal = isYmd(str(r.tanggal)) ? str(r.tanggal) : c.env.today();
       const method = c.s.all('payment_methods').find((m) => m.id === r.method_id) || fail('VALIDATION', jenis === 'masuk' ? 'Pilih kas/bank tujuan.' : 'Pilih kas/bank sumber.');
       const data = { tanggal, jenis, kategori: str(r.kategori).slice(0, 120), keterangan: str(r.keterangan).slice(0, 300), nominal, method_id: str((method as Row).id), non_beban: jenis === 'keluar' ? bool(r.non_beban) : false };
+      if (jenis === 'keluar' && !r.id) ext.assertKasCukup(c, str((method as Row).id), nominal);
       let row;
       if (r.id) {
         row = c.s.update('cash_entries', 'id', str(r.id), { ...data, ...stamp(c, false) });

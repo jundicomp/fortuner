@@ -37,7 +37,8 @@ export const SCHEMA: Record<string, TableSchema> = {
   customers: { id: 's', kode: 's', nama: 's', percetakan: 's', telp: 's', tipe: 's', kode_jenis: 's', alamat: 's', catatan: 's', aktif: 'b', ...audit },
   suppliers: { id: 's', nama: 's', telp: 's', bahan: 's', aktif: 'b', ...audit },
   machines: { id: 's', nama: 's', pakai_counter: 'b', aktif: 'b', biaya_klik: 'n', ...audit },
-  payment_methods: { id: 's', nama: 's', jenis: 's', rekening: 's', aktif: 'b', ...audit },
+  // saldo_awal: modal kas/bank yang sudah ada sebelum pakai aplikasi (diposting Dr kas/bank, Cr 3100). saldo_awal_tgl: tanggal mulai (opsional).
+  payment_methods: { id: 's', nama: 's', jenis: 's', rekening: 's', saldo_awal: 'n', saldo_awal_tgl: 's', aktif: 'b', ...audit },
 
   // ---------- Transaksi (dipakai mulai Tahap 2, sheet sudah disiapkan) ----------
   orders: {
