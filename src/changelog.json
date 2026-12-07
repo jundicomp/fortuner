@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.3.39",
+    "tanggal": "2026-12-07",
+    "catatan": [
+      "Menu baru Umum › Notifikasi (Pusat Notifikasi): semua pemberitahuan dalam satu tabel — pengajuan setoran, pembatalan, titipan, kas kecil, bayar dari laci, pindah dana, pencairan deposit, rekonsiliasi. Kolom: No, Waktu, Jenis, Keterangan, Oleh, Nominal, Status, Lama menunggu, dan Tindakan (Terima/Tolak · Periksa · Sesuai/Bermasalah langsung dari baris).",
+      "Kolom \"Lama menunggu\" menghitung berapa lama sebuah pengajuan belum di-acc, biar owner tahu mana yang tertunda. Lengkap filter Jenis/Status/Oleh (urut A-Z), pencarian, paginasi, export, dan tombol Tandai semua dibaca.",
+      "Hak akses: modul baru \"Notifikasi\" bisa diatur di Pengaturan › Hak Akses — siapa yang boleh lihat dan siapa yang boleh menindak/acc.",
+      "Semua tabel di aplikasi kini punya kolom nomor urut di depan.",
+      "Tidak ada perubahan tabel — tidak perlu setup()."
+    ]
+  },
+  {
     "version": "1.3.38",
     "tanggal": "2026-12-07",
     "catatan": [

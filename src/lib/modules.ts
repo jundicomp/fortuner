@@ -10,6 +10,7 @@ export type Op = 'lihat' | 'tambah' | 'ubah' | 'hapus' | 'ekspor';
  */
 export const MODULES: { key: string; label: string; group: string; ops: Op[]; toggle?: boolean }[] = [
   { key: 'dashboard', label: 'Dashboard', group: 'Umum', ops: ['lihat'] },
+  { key: 'notifikasi', label: 'Notifikasi (ubah = boleh menindak/acc)', group: 'Umum', ops: ['lihat', 'ubah', 'ekspor'] },
   { key: 'fo', label: 'Front Office (buat order)', group: 'Transaksi', ops: ['lihat', 'tambah'] },
   { key: 'kasir.harga_manual', label: 'Ubah harga di Front Office', group: 'Transaksi', ops: ['ubah'], toggle: true },
   { key: 'kasir', label: 'Kasir (terima pembayaran)', group: 'Transaksi', ops: ['lihat', 'tambah'] },
@@ -65,7 +66,7 @@ export function defaultPermissions(role: Role): PermissionMap {
       break;
     case 'cs':
       // FO: buat nota, pantau produksi, tandai barang diambil — TANPA terima uang.
-      set(['dashboard', 'produksi', 'master.produk'], view);
+      set(['dashboard', 'produksi', 'master.produk', 'notifikasi'], view);
       set(['order'], { lihat: true, ubah: true, ekspor: true }); // ubah = tandai diambil (bukan bayar)
       set(['fo'], { lihat: true, tambah: true });
       set(['master.konsumen'], { lihat: true, tambah: true, ubah: true });
@@ -74,7 +75,7 @@ export function defaultPermissions(role: Role): PermissionMap {
       set(['kasir.koreksi_metode'], { ubah: true }); // FO boleh koreksi metode bayar
       break;
     case 'kasir':
-      set(['dashboard', 'produksi', 'master.produk', 'master.konsumen'], view);
+      set(['dashboard', 'produksi', 'master.produk', 'master.konsumen', 'notifikasi'], view);
       set(['kasir', 'order', 'piutang', 'kas'], { lihat: true, tambah: true, ubah: true, ekspor: true });
       set(['kas_lain'], { lihat: true, tambah: true, ekspor: true });
       set(['kasir.koreksi_metode'], { ubah: true });
@@ -83,12 +84,13 @@ export function defaultPermissions(role: Role): PermissionMap {
       set(['deposit'], { lihat: true, tambah: true });
       break;
     case 'operator':
-      set(['dashboard', 'order'], view);
+      set(['dashboard', 'order', 'notifikasi'], view);
       set(['produksi', 'mesin', 'mesin.reject'], { lihat: true, tambah: true, ubah: true });
       set(['stok'], { lihat: true, tambah: true });
       break;
     case 'keuangan':
       set(['dashboard', 'order', 'piutang', 'master.produk', 'master.harga_beli', 'master.supplier'], { lihat: true, ekspor: true });
+      set(['notifikasi'], { lihat: true, ubah: true, ekspor: true });
       set(['pengeluaran', 'hutang', 'kas', 'pindah_dana', 'pengeluaran.titip', 'laporan', 'pembelian', 'kas_lain'], all);
       set(['stok'], { lihat: true, tambah: true, ubah: true, ekspor: true });
       set(['pembatalan'], { lihat: true, tambah: true, ubah: true, ekspor: true });

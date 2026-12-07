@@ -1406,6 +1406,27 @@ export function makeExt(h: Helpers) {
         return { items, belum_dibaca: all.filter((e) => str(e.created_at) > readAt && str(e.aktor_id) !== me).length, perlu_tindakan: pemutus(c) ? open.size : 0, read_at: readAt, bisa_putuskan: can(c, 'pindah_dana', 'ubah') };
       },
     },
+    /** Pusat Notifikasi: semua notifikasi dalam rentang tanggal untuk ditampilkan sebagai tabel. Gated modul 'notifikasi'. */
+    'notif.page': {
+      auth: true,
+      fn: (c: ExtCtx, p: any) => {
+        need(c, 'notifikasi');
+        const me = str(c.user?.id), users = userNames(c);
+        const readAt = str(c.s.all('notif_reads').find((r) => r.user_id === me)?.read_at);
+        const from = str(p.from), to = str(p.to);
+        const inR = (t: unknown) => (!from || str(t).slice(0, 10) >= from) && (!to || str(t).slice(0, 10) <= to);
+        const open = openActions(c);
+        const bisa = can(c, 'notifikasi', 'ubah') && pemutus(c);
+        const all = c.s.all('events').filter((e) => evVisible(c, e) && inR(e.created_at)).sort((a, b) => str(b.created_at).localeCompare(str(a.created_at)));
+        const items = all.slice(0, 1000).map((e) => ({
+          id: str(e.id), created_at: str(e.created_at), tipe: str(e.tipe), judul: str(e.judul), detail: str(e.detail), nominal: num(e.nominal), scope: str(e.scope),
+          oleh: users[str(e.aktor_id)] || '', tindakan: str(e.tindakan), ref_tabel: str(e.ref_tabel), ref_id: str(e.ref_id),
+          baru: str(e.created_at) > readAt && str(e.aktor_id) !== me,
+          masih_tindakan: !!str(e.tindakan) && open.has(`${str(e.ref_tabel)}:${str(e.ref_id)}`),
+        }));
+        return { items, bisa_putuskan: bisa, belum_dibaca: all.filter((e) => str(e.created_at) > readAt && str(e.aktor_id) !== me).length, perlu_tindakan: bisa ? items.filter((i) => i.masih_tindakan).length : 0, read_at: readAt };
+      },
+    },
     'notif.read': {
       auth: true,
       fn: (c: ExtCtx) => {

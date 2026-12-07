@@ -98,7 +98,17 @@ export function DataTable<T>({
     });
   }, [data, dateField, range]);
 
-  const cols = useMemo(() => columns.map((c) => ({ filterFn: equalsFilter, ...c })), [columns]);
+  // Kolom nomor urut di depan setiap tabel (mengikuti urutan & halaman yang tampil). Tidak bisa disembunyikan / diurut / diekspor.
+  const noCol = useMemo<ColumnDef<T, any>>(() => ({
+    id: '_no', header: 'No.', enableSorting: false, enableHiding: false, meta: { align: 'right', noExport: true, label: 'No.', className: 'text-muted' },
+    cell: (info) => {
+      const st = info.table.getState().pagination;
+      const pr = info.table.getRowModel().rows;
+      const pos = pr.findIndex((r) => r.id === info.row.id);
+      return <span className="num text-xs text-muted">{(st.pageSize ? st.pageIndex * st.pageSize : 0) + (pos < 0 ? 0 : pos) + 1}</span>;
+    },
+  }), []);
+  const cols = useMemo(() => [noCol, ...columns.map((c) => ({ filterFn: equalsFilter, ...c }))], [columns, noCol]);
 
   const table = useReactTable({
     data: rows,
@@ -264,7 +274,7 @@ export function DataTable<T>({
         {loading && <div className="p-6 text-center text-sm text-muted">Memuat data…</div>}
         {!loading && !pageRows.length && <div className="p-6 text-center text-sm text-muted">{activeFilters ? 'Tidak ada data yang cocok dengan filter.' : emptyText}</div>}
         {!loading && pageRows.map((r) => {
-          const cells = r.getVisibleCells();
+          const cells = r.getVisibleCells().filter((c) => c.column.id !== '_no');
           const [first, ...rest] = cells;
           return (
             <div key={r.id} className={`p-4 ${onRowClick ? 'cursor-pointer active:bg-sunk' : ''}`} onClick={onRowClick ? () => onRowClick(r.original) : undefined}>

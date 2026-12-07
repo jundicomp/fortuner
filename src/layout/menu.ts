@@ -1,6 +1,6 @@
 import {
   ScrollText, LayoutDashboard, ShoppingCart, FilePlus2, ClipboardList, Factory, HandCoins, Receipt, Truck, Wallet, Gauge, Package, Users, Store, Cog,
-  CreditCard, BarChart3, Boxes, ShoppingBag, TrendingUp, BookOpen, Percent, UserCog, ShieldCheck, MonitorSmartphone, SlidersHorizontal, History, ArrowLeftRight, Landmark, Database, Settings, Printer, Info, ReceiptText, LineChart, CalendarDays, WalletCards, Ban, Wrench, Upload, AlertTriangle, FileWarning, LifeBuoy, HelpCircle, type LucideIcon,
+  CreditCard, BarChart3, Boxes, ShoppingBag, TrendingUp, BookOpen, Percent, UserCog, ShieldCheck, MonitorSmartphone, SlidersHorizontal, History, ArrowLeftRight, Landmark, Database, Settings, Printer, Info, ReceiptText, LineChart, CalendarDays, WalletCards, Ban, Wrench, Upload, AlertTriangle, FileWarning, LifeBuoy, HelpCircle, Bell, type LucideIcon,
 } from 'lucide-react';
 
 /** `desktop` = hanya muncul di aplikasi desktop (Tauri). */
@@ -9,7 +9,10 @@ export interface MenuGroup { label: string; icon?: LucideIcon; items: MenuItem[]
 
 /** Menu sidebar. `tahap` = modul yang belum dibangun; halamannya menampilkan rencana tahap itu. */
 export const MENU: MenuGroup[] = [
-  { label: 'Umum', items: [{ path: '/', label: 'Dashboard', icon: LayoutDashboard, perm: 'dashboard' }] },
+  { label: 'Umum', items: [
+    { path: '/', label: 'Dashboard', icon: LayoutDashboard, perm: 'dashboard' },
+    { path: '/notifikasi', label: 'Notifikasi', icon: Bell, perm: 'notifikasi', desc: 'Semua pemberitahuan: pengajuan setoran, pembatalan, titipan, kas kecil, pindah dana, pencairan — status & lama menunggu.' },
+  ] },
   {
     label: 'Transaksi',
     icon: ArrowLeftRight,

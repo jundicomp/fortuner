@@ -4,6 +4,7 @@ import { AppLayout } from '@/layout/AppLayout';
 import { ALL_ITEMS } from '@/layout/menu';
 import { LoginPage } from '@/pages/Login';
 import { Dashboard } from '@/pages/Dashboard';
+import { NotifikasiPage } from '@/pages/NotifikasiPage';
 import { Forbidden, Placeholder } from '@/pages/Placeholder';
 import { ProductsPage } from '@/pages/master/ProductsPage';
 import { CustomersPage, MachinesPage, PaymentMethodsPage, SuppliersPage } from '@/pages/master/SimpleMasters';
@@ -51,6 +52,7 @@ import type { ReactElement } from 'react';
 
 const PAGES: Record<string, () => ReactElement | null> = {
   '/': Dashboard,
+  '/notifikasi': NotifikasiPage,
   '/fo': FoPage,
   '/fo/massal': InputMassalPage,
   '/kasir': KasirPage,
