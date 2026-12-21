@@ -189,8 +189,8 @@ function JournalForm({ accounts, onClose }: { accounts: Account[]; onClose: () =
         <tbody>{lines.map((l, i) => (
           <tr key={i}>
             <td className="py-1 pr-2"><select id={`jr-akun-${i}`} className="input" value={l.akun} onChange={(e) => set(i, { akun: e.target.value })}><option value="">– pilih akun –</option>{accounts.map((a) => <option key={a.kode} value={a.kode}>{kodeTampil(a.kode)} · {a.nama}</option>)}</select></td>
-            <td className="pr-2"><input id={`jr-d-${i}`} className="input num text-right" inputMode="numeric" value={l.debit ? nf(numIn(l.debit)) : ''} onChange={(e) => set(i, { debit: e.target.value, kredit: '' })} /></td>
-            <td className="pr-1"><input id={`jr-k-${i}`} className="input num text-right" inputMode="numeric" value={l.kredit ? nf(numIn(l.kredit)) : ''} onChange={(e) => set(i, { kredit: e.target.value, debit: '' })} /></td>
+            <td className="pr-2"><input id={`jr-d-${i}`} className="input num text-right" inputMode="numeric" value={l.debit ? nf(numIn(l.debit)) : ''} onChange={(e) => set(i, { debit: e.target.value.replace(/\D/g, ''), kredit: '' })} /></td>
+            <td className="pr-1"><input id={`jr-k-${i}`} className="input num text-right" inputMode="numeric" value={l.kredit ? nf(numIn(l.kredit)) : ''} onChange={(e) => set(i, { kredit: e.target.value.replace(/\D/g, ''), debit: '' })} /></td>
             <td>{lines.length > 2 && <button className="btn btn-ghost btn-sm px-1" aria-label="Hapus baris" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}><X size={14} /></button>}</td>
           </tr>
         ))}</tbody>

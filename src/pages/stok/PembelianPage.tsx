@@ -73,16 +73,18 @@ export function PembelianPage() {
         cardTitle={(r) => <span className="flex justify-between gap-2"><span>{r.supplier || 'Tanpa supplier'}</span><span className="num text-sm">{tgl(r.tanggal)}</span></span>} emptyText="Belum ada pembelian di periode ini." />
       {form && meta.data && <PurchaseForm meta={meta.data} last={lastBuy(all.data)} onClose={() => setForm(false)} />}
       {view && (
-        <Modal open onClose={() => setView(null)} title={`Pembelian ${view.nota || ''}`.trim()} subtitle={`${tgl(view.tanggal)} · ${view.supplier || 'tanpa supplier'} · ${view.cara_bayar === 'hutang' ? `tempo s/d ${tgl(view.jatuh_tempo)}` : view.metode}`}
+        <Modal open onClose={() => setView(null)} size="lg" title={`Pembelian ${view.nota || ''}`.trim()} subtitle={`${tgl(view.tanggal)} · ${view.supplier || 'tanpa supplier'} · ${view.cara_bayar === 'hutang' ? `tempo s/d ${tgl(view.jatuh_tempo)}` : view.metode}`}
           footer={<>{can('pembelian', 'hapus') && <button className="btn btn-ghost mr-auto text-bad" onClick={() => setDel(view)}><Trash2 size={15} />Hapus</button>}<button className="btn" onClick={() => setView(null)}>Tutup</button></>}>
-          <table className="tbl w-full text-sm">
-            <thead className="text-left text-xs text-muted"><tr><th className="py-1">Bahan</th><th className="text-right">Beli</th><th className="text-right">Harga</th><th className="text-right">Masuk stok</th><th className="text-right">Subtotal</th></tr></thead>
+          <div className="overflow-x-auto">
+          <table className="tbl w-full min-w-[620px] text-sm">
+            <thead className="text-left text-xs text-muted"><tr><th className="min-w-[160px] py-1">Bahan</th><th className="text-right">Beli</th><th className="text-right">Harga</th><th className="text-right">Masuk stok</th><th className="text-right">Subtotal</th></tr></thead>
             <tbody className="divide-y divide-line">{view.items.map((i) => (
-              <tr key={i.id}><td className="py-1.5 font-semibold">{i.nama}</td><td className="num text-right">{dec(i.qty_beli)} {i.satuan_beli}</td><td className="num text-right"><Money v={i.harga_beli} /></td>
-                <td className="num text-right">{dec(i.qty_stok)} {i.satuan}<span className="block text-[11px] text-muted">@ {dec(i.harga_stok)}</span></td><td className="num text-right font-semibold"><Money v={i.subtotal} /></td></tr>
+              <tr key={i.id}><td className="py-1.5 font-semibold">{i.nama}</td><td className="num whitespace-nowrap text-right">{dec(i.qty_beli)} {i.satuan_beli}</td><td className="num whitespace-nowrap text-right"><Money v={i.harga_beli} /></td>
+                <td className="num whitespace-nowrap text-right">{dec(i.qty_stok)} {i.satuan}<span className="block text-[11px] text-muted">@ {dec(i.harga_stok)}</span></td><td className="num whitespace-nowrap text-right font-semibold"><Money v={i.subtotal} /></td></tr>
             ))}</tbody>
-            <tfoot><tr className="border-t-2 border-line font-bold"><td colSpan={4} className="py-2">Total</td><td className="num text-right"><Money v={view.total} /></td></tr></tfoot>
+            <tfoot><tr className="border-t-2 border-line font-bold"><td colSpan={4} className="py-2">Total</td><td className="num whitespace-nowrap text-right"><Money v={view.total} /></td></tr></tfoot>
           </table>
+          </div>
           {view.keterangan && <p className="mt-3 text-sm text-muted">{view.keterangan}</p>}
         </Modal>
       )}
@@ -144,9 +146,9 @@ export function PurchaseForm({ meta, last, initial, onClose }: { meta: StockMeta
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-xl border border-line">
-        <table className="tbl w-full min-w-[720px] text-sm">
+        <table className="tbl w-full min-w-[920px] text-sm">
           <thead className="bg-sunk text-left text-xs text-muted">
-            <tr><th className="px-2 py-2">Bahan</th><th className="w-20 px-2 text-right">Jumlah</th><th className="w-24 px-2">Satuan beli</th><th className="w-20 px-2 text-right">Isi</th><th className="w-32 px-2 text-right">Harga / satuan</th><th className="w-36 px-2 text-right">Masuk stok</th><th className="w-28 px-2 text-right">Subtotal</th><th className="w-8" /></tr>
+            <tr><th className="min-w-[200px] px-2 py-2">Bahan</th><th className="w-28 px-2 text-right">Jumlah</th><th className="w-28 px-2">Satuan beli</th><th className="w-24 px-2 text-right">Isi</th><th className="w-44 px-2 text-right">Harga / satuan</th><th className="w-48 px-2 text-right">Masuk stok</th><th className="w-36 px-2 text-right">Subtotal</th><th className="w-8" /></tr>
           </thead>
           <tbody className="divide-y divide-line">
             {lines.map((l, i) => {
@@ -161,8 +163,8 @@ export function PurchaseForm({ meta, last, initial, onClose }: { meta: StockMeta
                   <td className="px-2"><input id={`pur-qty-${i}`} className="input num text-right" inputMode="decimal" value={l.qty_beli} onChange={(e) => setLine(l.key, { qty_beli: e.target.value })} /></td>
                   <td className="px-2"><input id={`pur-sat-${i}`} className="input" value={l.satuan_beli} placeholder="rim" onChange={(e) => setLine(l.key, { satuan_beli: e.target.value })} /></td>
                   <td className="px-2"><input id={`pur-isi-${i}`} className="input num text-right" inputMode="decimal" value={l.isi} onChange={(e) => setLine(l.key, { isi: e.target.value })} title={`Isi ${m?.satuan || 'satuan stok'} per ${l.satuan_beli || 'satuan beli'}`} /></td>
-                  <td className="px-2"><input id={`pur-harga-${i}`} className="input num text-right" inputMode="numeric" value={l.harga_beli ? nf(numIn(l.harga_beli)) : ''} onChange={(e) => setLine(l.key, { harga_beli: e.target.value })} /></td>
-                  <td className="num px-2 text-right text-xs" title={m?.harga_rata ? `Harga rata-rata sekarang ${dec(m.harga_rata)} per ${m.satuan}` : undefined}>{m ? <>{dec(calc[i].stok)} {m.satuan}<span className="block text-muted">@ {dec(calc[i].hs)}</span></> : '–'}</td>
+                  <td className="px-2"><input id={`pur-harga-${i}`} className="input num text-right" inputMode="numeric" value={l.harga_beli ? nf(numIn(l.harga_beli)) : ''} onChange={(e) => setLine(l.key, { harga_beli: e.target.value.replace(/\D/g, '') })} /></td>
+                  <td className="num whitespace-nowrap px-2 text-right text-xs" title={m?.harga_rata ? `Harga rata-rata sekarang ${dec(m.harga_rata)} per ${m.satuan}` : undefined}>{m ? <>{dec(calc[i].stok)} {m.satuan}<span className="block text-muted">@ {dec(calc[i].hs)}</span></> : '–'}</td>
                   <td className="num px-2 text-right font-semibold"><Money v={calc[i].sub} /></td>
                   <td className="px-1">{lines.length > 1 && <button className="btn btn-ghost btn-sm px-1" aria-label="Hapus baris" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><X size={14} /></button>}</td>
                 </tr>
