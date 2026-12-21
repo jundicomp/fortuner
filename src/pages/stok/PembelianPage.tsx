@@ -12,7 +12,10 @@ import { api } from '@/lib/api';
 import { addDays, nf, rp, tgl, ymd } from '@/lib/format';
 import { dec, numIn, useStockMeta, type Purchase, type StockMeta } from './stokApi';
 import { Money } from '@/components/ui/Money';
-import { SumberKas } from '@/components/SumberKas';
+import { SumberKas, useKasSaldo } from '@/components/SumberKas';
+
+/** Pilihan satuan beli (dropdown, biar tak salah tulis). Nilai lama di luar daftar tetap dipertahankan. */
+const SATUAN_BELI = ['lembar', 'rim', 'pak', 'pack', 'roll', 'meter', 'kg', 'gram', 'liter', 'botol', 'kaleng', 'pcs', 'box', 'dus', 'lusin', 'set', 'buah'];
 
 export const usePurchases = (from = '', to = '', enabled = true) => useQuery({ queryKey: ['purchases', from, to], queryFn: () => api<Purchase[]>('purchase.list', { from, to }), enabled });
 
@@ -128,6 +131,10 @@ export function PurchaseForm({ meta, last, initial, onClose }: { meta: StockMeta
   const calc = lines.map((l) => { const q = numIn(l.qty_beli), h = numIn(l.harga_beli), isi = numIn(l.isi) || 1; return { q, h, isi, sub: Math.round(q * h), stok: q * isi, hs: h / isi }; });
   const total = calc.reduce((a, c) => a + c.sub, 0);
   const valid = lines.length > 0 && lines.every((l, i) => l.material_id && calc[i].q > 0 && calc[i].h > 0) && (f.cara_bayar === 'lunas' ? !!f.method_id : !!f.supplier_id);
+  const [konfirm, setKonfirm] = useState(false);
+  const kas = useKasSaldo();
+  const selKas = kas.data?.find((m) => m.id === f.method_id);
+  const sisaKas = selKas ? selKas.saldo - total : null;
   const save = useMutation({
     mutationFn: () => api<{ total: number }>('purchase.save', { purchase: { ...f, items: lines.map((l, i) => ({ material_id: l.material_id, qty_beli: calc[i].q, satuan_beli: l.satuan_beli, isi: calc[i].isi, harga_beli: calc[i].h })) } }),
     onSuccess: (r) => { ['purchases', 'kas-saldo', 'stock-meta', 'expenses', 'bills', 'dashboard', 'stock-card'].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); toast(`Pembelian ${rp(r.total)} tercatat, stok bertambah`); onClose(); },
@@ -135,8 +142,8 @@ export function PurchaseForm({ meta, last, initial, onClose }: { meta: StockMeta
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
 
   return (
-    <Modal open onClose={onClose} size="xl" title="Catat pembelian bahan" subtitle="Isi per satuan beli: berapa lembar/meter dalam 1 rim/pack/roll. Stok bertambah sesuai jumlah × isi."
-      footer={<><button className="btn" onClick={onClose}>Batal</button><button id="pur-save" className="btn btn-primary" disabled={!valid || save.isPending} onClick={() => save.mutate()}>Simpan {total ? rp(total) : ''}</button></>}>
+    <><Modal open onClose={onClose} size="2xl" title="Catat pembelian bahan" subtitle="Isi per satuan beli: berapa lembar/meter dalam 1 rim/pack/roll. Stok bertambah sesuai jumlah × isi."
+      footer={<><button className="btn" onClick={onClose}>Batal</button><button id="pur-save" className="btn btn-primary" disabled={!valid || save.isPending} onClick={() => setKonfirm(true)}>Periksa &amp; simpan{total ? ` · ${rp(total)}` : ''} ›</button></>}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
         <Field label="Tanggal" className="sm:col-span-2"><input id="pur-tanggal" type="date" className="input" max={ymd()} value={f.tanggal} onChange={(e) => set('tanggal', e.target.value)} /></Field>
         <Field label="Supplier" className="sm:col-span-2">
@@ -161,9 +168,15 @@ export function PurchaseForm({ meta, last, initial, onClose }: { meta: StockMeta
                     </select>
                   </td>
                   <td className="px-2"><input id={`pur-qty-${i}`} className="input num text-right" inputMode="decimal" value={l.qty_beli} onChange={(e) => setLine(l.key, { qty_beli: e.target.value })} /></td>
-                  <td className="px-2"><input id={`pur-sat-${i}`} className="input" value={l.satuan_beli} placeholder="rim" onChange={(e) => setLine(l.key, { satuan_beli: e.target.value })} /></td>
-                  <td className="px-2"><input id={`pur-isi-${i}`} className="input num text-right" inputMode="decimal" value={l.isi} onChange={(e) => setLine(l.key, { isi: e.target.value })} title={`Isi ${m?.satuan || 'satuan stok'} per ${l.satuan_beli || 'satuan beli'}`} /></td>
-                  <td className="px-2"><input id={`pur-harga-${i}`} className="input num text-right" inputMode="numeric" value={l.harga_beli ? nf(numIn(l.harga_beli)) : ''} onChange={(e) => setLine(l.key, { harga_beli: e.target.value.replace(/\D/g, '') })} /></td>
+                  <td className="px-2">
+                    <select id={`pur-sat-${i}`} className="input" value={l.satuan_beli} onChange={(e) => setLine(l.key, { satuan_beli: e.target.value })}>
+                      {!l.satuan_beli && <option value="">– pilih –</option>}
+                      {l.satuan_beli && !SATUAN_BELI.includes(l.satuan_beli) && <option value={l.satuan_beli}>{l.satuan_beli}</option>}
+                      {SATUAN_BELI.map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </td>
+                  <td className="px-2"><input id={`pur-isi-${i}`} className="input num text-right" inputMode="decimal" value={l.isi} onChange={(e) => setLine(l.key, { isi: e.target.value })} title={`Isi ${m?.satuan || 'satuan stok'} per ${l.satuan_beli || 'satuan beli'}`} /><span className="mt-0.5 block text-right text-[10px] text-muted">{m?.satuan || 'stok'}{l.satuan_beli ? ` / ${l.satuan_beli}` : ''}</span></td>
+                  <td className="px-2"><input id={`pur-harga-${i}`} className="input num text-right" inputMode="numeric" value={l.harga_beli ? nf(numIn(l.harga_beli)) : ''} onChange={(e) => setLine(l.key, { harga_beli: e.target.value.replace(/\D/g, '') })} /><span className="mt-0.5 block text-right text-[10px] text-muted">{l.satuan_beli ? `/ ${l.satuan_beli}` : 'per satuan beli'}</span></td>
                   <td className="num whitespace-nowrap px-2 text-right text-xs" title={m?.harga_rata ? `Harga rata-rata sekarang ${dec(m.harga_rata)} per ${m.satuan}` : undefined}>{m ? <>{dec(calc[i].stok)} {m.satuan}<span className="block text-muted">@ {dec(calc[i].hs)}</span></> : '–'}</td>
                   <td className="num px-2 text-right font-semibold"><Money v={calc[i].sub} /></td>
                   <td className="px-1">{lines.length > 1 && <button className="btn btn-ghost btn-sm px-1" aria-label="Hapus baris" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><X size={14} /></button>}</td>
@@ -192,5 +205,37 @@ export function PurchaseForm({ meta, last, initial, onClose }: { meta: StockMeta
         <div className="sm:col-span-6"><ErrorBox error={save.error} /></div>
       </div>
     </Modal>
+
+    {konfirm && (
+      <Modal open onClose={() => setKonfirm(false)} size="lg" title="Periksa pembelian ini"
+        subtitle={`${tgl(f.tanggal)} · ${meta.suppliers.find((s) => s.id === f.supplier_id)?.nama || 'tanpa supplier'} · ${f.cara_bayar === 'lunas' ? 'Dibayar lunas' : 'Tempo / hutang'}`}
+        footer={<><button className="btn" onClick={() => setKonfirm(false)}>‹ Kembali ke form</button><button id="pur-konfirm" className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>✓ Ya, simpan {rp(total)}</button></>}>
+        <div className="divide-y divide-line">
+          {lines.map((l, i) => { const m = byId[l.material_id]; const c = calc[i]; const jauh = c.isi > 1 && c.stok > c.q * 100000; return (
+            <div key={l.key} className="flex items-start justify-between gap-3 py-2.5">
+              <div className="min-w-0">
+                <div className="font-semibold">{m?.nama || '—'}</div>
+                <div className="text-xs text-muted">{dec(c.q)} {l.satuan_beli || 'satuan'} × isi {dec(c.isi)} → masuk stok <b className="text-ink">{dec(c.stok)} {m?.satuan || ''}</b> · @ {dec(c.hs)}/{m?.satuan || 'unit'}</div>
+                {jauh && <div className="mt-0.5 text-xs font-semibold text-bad">⚠ Masuk stok sangat besar — cek lagi angka Isi.</div>}
+              </div>
+              <div className="num whitespace-nowrap font-bold">{rp(c.sub)}</div>
+            </div>
+          ); })}
+        </div>
+        <div className="mt-3 flex items-baseline justify-between border-t-2 border-line pt-3">
+          <span className="font-semibold">Total {lines.length} bahan</span><span className="num text-xl font-extrabold">{rp(total)}</span>
+        </div>
+        {f.cara_bayar === 'lunas' ? (
+          <div className="mt-3 space-y-1 text-sm">
+            <div className="flex justify-between"><span className="text-muted">Sumber pembayaran</span><b>{selKas?.nama || '—'}</b></div>
+            {sisaKas !== null && <div className="flex justify-between"><span className="text-muted">Saldo setelah bayar</span><b className={sisaKas < 0 ? 'text-bad' : ''}>{rp(sisaKas)}{sisaKas < 0 ? ' · tidak cukup' : ''}</b></div>}
+          </div>
+        ) : (
+          <div className="mt-3 flex justify-between text-sm"><span className="text-muted">Jatuh tempo</span><b>{tgl(f.jatuh_tempo)}</b></div>
+        )}
+        <div className="mt-2"><ErrorBox error={save.error} /></div>
+      </Modal>
+    )}
+    </>
   );
 }
