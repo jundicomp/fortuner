@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.45",
+    "tanggal": "2026-12-23",
+    "catatan": [
+      "Performa: hasil berat yang sering dibuka (Dashboard & saldo kas) kini disimpan sementara di server (cache) sehingga buka-tutup halaman jauh lebih cepat. Cache otomatis gugur begitu ada transaksi baru, jadi angka tidak pernah basi.",
+      "Perbaikan kecil: data stok menipis di dashboard tak lagi dihitung dua kali."
+    ]
+  },
+  {
     "version": "1.3.44",
     "tanggal": "2026-12-23",
     "catatan": [

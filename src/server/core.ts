@@ -2294,7 +2294,8 @@ const handlers: Record<string, { auth: boolean; fn: Handler }> = {
           perlu_per_hari: target && dayN < nDays ? Math.max(0, Math.round((target - omzetBulan) / (nDays - dayN))) : 0,
           bisa_atur_target: !!c.perms?.['pengaturan.umum']?.ubah };
       }
-      const stok = c.perms?.stok?.lihat ? { menipis: ext.lowStock(c).slice(0, 8), jumlah: ext.lowStock(c).length } : null;
+      const low = c.perms?.stok?.lihat ? ext.lowStock(c) : null;
+      const stok = low ? { menipis: low.slice(0, 8), jumlah: low.length } : null;
       return {
         trx, produksi, hutang, bulan, stok,
         produk_aktif: products.filter((p) => bool(p.aktif)).length,
@@ -2487,16 +2488,37 @@ Object.keys(ext.handlers).forEach((k) => { if (handlers[k]) throw new Error('Han
 const batal = makeBatal({ fail, str, bool, newId, iso, addDays, isYmd, settingsMap, stamp, log, checkPassword, recalcOrder, orderDetail, ext });
 Object.keys(batal.handlers).forEach((k) => { if (handlers[k]) throw new Error('Handler ganda: ' + k); handlers[k] = batal.handlers[k]; });
 
+// ---- Cache hasil baca yang berat di Apps Script (CacheService). Digugurkan otomatis tiap ada penulisan. ----
+declare const CacheService: any;
+/** Aksi baca berat yang boleh di-cache (home screen & saldo). Selalu gugur saat ada transaksi baru, jadi tak pernah basi. */
+const READ_CACHE = new Set(['dashboard.summary', 'dashboard.master', 'kas.saldo']);
+function cacheVer(): string { if (typeof CacheService === 'undefined') return '0'; try { return CacheService.getScriptCache().get('dv') || '0'; } catch { return '0'; } }
+function cacheBump(): void { if (typeof CacheService === 'undefined') return; try { CacheService.getScriptCache().put('dv', String(Date.now()), 21600); } catch { /* abaikan */ } }
+function cacheRead<T>(c: Ctx, name: string, fn: () => T): T {
+  if (typeof CacheService === 'undefined') return fn();
+  let cache: any; try { cache = CacheService.getScriptCache(); } catch { return fn(); }
+  const key = `c1:${name}:${c.user?.id || '-'}:${cacheVer()}`;
+  try { const hit = cache.get(key); if (hit != null) return JSON.parse(hit) as T; } catch { /* abaikan */ }
+  const data = fn();
+  try { const str = JSON.stringify(data); if (str.length <= 95000) cache.put(key, str, 120); } catch { /* abaikan */ }
+  return data;
+}
+
 export function handle(s: Store, env: Env, req: Request): Response {
   try {
     const h = handlers[req.action];
     if (!h) fail('NOT_FOUND', `Aksi "${req.action}" tidak dikenal.`);
     const c: Ctx = { s, env, req };
+    s.mutated = false;
     if (h!.auth) {
       authenticate(c);
       if (!isTop(c.user!.role) && !MAINT_BEBAS.has(req.action) && maintenanceOf(s, env).aktif) fail('MAINTENANCE', MAINT_MSG);
     }
-    return { ok: true, data: h!.fn(c, req.payload || {}), version: API_VERSION };
+    const data = READ_CACHE.has(req.action)
+      ? cacheRead(c, req.action, () => h!.fn(c, req.payload || {}))
+      : h!.fn(c, req.payload || {});
+    if (s.mutated) cacheBump();
+    return { ok: true, data, version: API_VERSION };
   } catch (e) {
     if (e instanceof ApiError) return { ok: false, error: { code: e.code, message: e.message }, version: API_VERSION };
     return { ok: false, error: { code: 'SERVER_ERROR', message: (e as Error)?.message || String(e) }, version: API_VERSION };

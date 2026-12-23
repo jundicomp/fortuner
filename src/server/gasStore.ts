@@ -41,6 +41,8 @@ export class GasStore implements Store {
   private cache: Record<string, TableCache> = {};
   private lockDepth = 0;
   private ss = spreadsheet();
+  /** true begitu ada penulisan pada request ini; dipakai handle() untuk menggugurkan cache dashboard. */
+  mutated = false;
 
   private load(table: string): TableCache {
     if (this.cache[table]) return this.cache[table];
@@ -95,6 +97,7 @@ export class GasStore implements Store {
     const types = SCHEMA[table] || {};
     const arr = c.headers.map((h) => this.toCell(row[h], types[h]));
     c.sheet.getRange(c.rows.length + 2, 1, 1, c.headers.length).setValues([arr]);
+    this.mutated = true;
     const stored: Row = {};
     c.headers.forEach((h) => (stored[h] = row[h] ?? (types[h] === 'n' ? null : types[h] === 'b' ? false : '')));
     c.rows.push(stored);
@@ -108,6 +111,7 @@ export class GasStore implements Store {
     const merged = { ...c.rows[idx], ...patch };
     const types = SCHEMA[table] || {};
     c.sheet.getRange(idx + 2, 1, 1, c.headers.length).setValues([c.headers.map((h) => this.toCell(merged[h], types[h]))]);
+    this.mutated = true;
     c.rows[idx] = merged;
     return { ...merged };
   }
@@ -117,6 +121,7 @@ export class GasStore implements Store {
     const idx = c.rows.findIndex((r) => !r.__empty && String(r[keyCol]) === String(keyVal));
     if (idx < 0) return;
     c.sheet.deleteRow(idx + 2);
+    this.mutated = true;
     c.rows.splice(idx, 1);
   }
 

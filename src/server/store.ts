@@ -8,6 +8,8 @@ export interface Store {
   remove(table: string, keyCol: string, keyVal: string): void;
   /** Jalankan fn dalam kunci (LockService di Apps Script) supaya dua penulisan tidak bentrok. */
   withLock<T>(fn: () => T): T;
+  /** Ditandai true saat ada penulisan (insert/update/remove) pada request ini, untuk invalidasi cache. */
+  mutated?: boolean;
 }
 
 /** Hal yang berbeda antara Apps Script dan browser. */
