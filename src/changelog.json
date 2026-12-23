@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.3.46",
+    "tanggal": "2026-12-23",
+    "catatan": [
+      "Perbaikan tampilan: popup pembaruan kini tepat di tengah dan tidak terpotong di layar/jendela yang pendek (bisa di-scroll bila perlu)."
+    ]
+  },
+  {
     "version": "1.3.45",
     "tanggal": "2026-12-23",
     "catatan": [

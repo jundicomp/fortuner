@@ -6,10 +6,10 @@ import { isTauri } from '@/platform/desktop';
 
 /** Gaya & animasi popup pembaruan (printer laser mencetak versi baru). Disuntik sekali saat dialog terbuka. */
 const CSS = `
-.fpu-ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,8,13,.6)}
-.fpu-card{width:100%;max-width:420px;background:#fff;color:#1a2230;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.5);overflow:hidden;text-align:center;animation:fpu-pop .32s cubic-bezier(.2,.9,.3,1.3) both}
+.fpu-ov{position:fixed;inset:0;z-index:60;display:flex;overflow-y:auto;padding:16px;background:rgba(5,8,13,.6)}
+.fpu-card{width:100%;max-width:420px;margin:auto;background:#fff;color:#1a2230;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.5);overflow:hidden;text-align:center;animation:fpu-pop .32s cubic-bezier(.2,.9,.3,1.3) both}
 @keyframes fpu-pop{0%{opacity:0;transform:translateY(16px) scale(.94)}100%{opacity:1;transform:none}}
-.fpu-top{position:relative;padding:22px 24px 12px;background:radial-gradient(520px 220px at 50% -30%,#fff3ea,#ffffff)}
+.fpu-top{position:relative;padding:16px 24px 8px;background:radial-gradient(520px 220px at 50% -30%,#fff3ea,#ffffff)}
 .fpu-cf{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .fpu-cf i{position:absolute;width:9px;height:9px;border-radius:2px;opacity:.9;animation:fpu-fall 3.2s linear infinite}
 @keyframes fpu-fall{0%{transform:translateY(-20px) rotate(0);opacity:0}10%{opacity:.95}100%{transform:translateY(250px) rotate(360deg);opacity:0}}
@@ -44,7 +44,7 @@ const CSS = `
 .fpu-vjump .arrow{color:#f1621f}
 .fpu-vjump .new{font-size:20px;color:#f1621f}
 .fpu-body{padding:4px 22px 0}
-.fpu-notes{text-align:left;background:#f7f9fc;border:1px solid #eef1f5;border-radius:14px;padding:12px 14px;margin-top:14px;max-height:160px;overflow:auto}
+.fpu-notes{text-align:left;background:#f7f9fc;border:1px solid #eef1f5;border-radius:14px;padding:12px 14px;margin-top:12px;max-height:116px;overflow:auto}
 .fpu-notes .nt{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#6b7686;margin-bottom:6px}
 .fpu-notes .nb{font-size:13px;color:#2b3444;white-space:pre-line}
 .fpu-prog{margin-top:16px}
@@ -55,7 +55,7 @@ const CSS = `
 .fpu-prog .lbl{margin-top:7px;font-size:12px;color:#6b7686}
 .fpu-warn{margin-top:14px;background:#fff6e6;color:#a9710a;border:1px solid #ffe4b3;border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:600;text-align:left}
 .fpu-err{margin-top:12px;background:#fdecec;color:#c22;border:1px solid #f8d2d2;border-radius:12px;padding:9px 12px;font-size:12px;text-align:left}
-.fpu-foot{padding:16px 22px 22px}
+.fpu-foot{padding:12px 22px 16px}
 .fpu-big{width:100%;border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:800;color:#fff;cursor:pointer;background:linear-gradient(90deg,#f1621f,#ff8a3d);box-shadow:0 12px 26px rgba(241,98,31,.4)}
 .fpu-big:disabled{opacity:.6;cursor:default;box-shadow:none}
 .fpu-later{display:block;width:100%;margin-top:10px;background:none;border:none;color:#6b7686;font-size:13px;font-weight:600;cursor:pointer}
