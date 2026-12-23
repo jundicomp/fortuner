@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.3.44",
+    "tanggal": "2026-12-23",
+    "catatan": [
+      "Aplikasi desktop: popup pembaruan kini muncul sendiri saat aplikasi dibuka bila ada versi baru (sebelumnya hanya tombol kecil di header).",
+      "Tampilan popup dibuat meriah bergaya naik level — latar putih cerah, konfeti, dan animasi printer laser yang mencetak versi baru, lengkap dengan catatan update.",
+      "Pilih \"Nanti saja\" → mengecil jadi pill di header dan tidak mengganggu lagi di sesi itu; muncul lagi saat aplikasi dibuka berikutnya. Pembaruan tetap ditahan bila masih ada data offline yang belum terkirim."
+    ]
+  },
+  {
     "version": "1.3.43",
     "tanggal": "2026-12-21",
     "catatan": [
