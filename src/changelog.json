@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.3.48",
+    "tanggal": "2026-12-24",
+    "catatan": [
+      "Grafik Pergerakan Omzet kini berwarna seperti saham: segmen HIJAU + tanda ▲ saat omzet naik dari hari sebelumnya, MERAH + tanda ▼ saat turun. Tooltip menampilkan selisih naik/turun beserta persennya."
+    ]
+  },
+  {
     "version": "1.3.47",
     "tanggal": "2026-12-24",
     "catatan": [

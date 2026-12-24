@@ -58,9 +58,9 @@ export function OmzetTrenChart({ className = '' }: { className?: string }) {
   const n = series.length;
   const X = (i: number) => PL + (w - PL - PR) * (n <= 1 ? 0.5 : i / (n - 1));
   const Y = (v: number) => PT + (H - PT - PB) * (1 - v / niceMax);
-  const pts = series.map((p, i) => [X(i), Y(p.omzet)] as const);
-  const linePath = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
-  const areaPath = pts.length ? `M${X(0).toFixed(1)} ${Y(0).toFixed(1)} ${pts.map((p) => `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')} L${X(n - 1).toFixed(1)} ${Y(0).toFixed(1)} Z` : '';
+  const by = Y(0);
+  const UP = '#22c55e', DOWN = '#ef4444', FLAT = '#8a97a6';
+  const colOf = (i: number) => i === 0 ? FLAT : series[i].omzet >= series[i - 1].omzet ? UP : DOWN;
   const grids = [0, niceMax / 2, niceMax];
   const nTick = Math.min(7, n); const tickIdx = n <= 1 ? [0] : Array.from({ length: nTick }, (_, k) => Math.round((k * (n - 1)) / (nTick - 1)));
 
@@ -94,8 +94,10 @@ export function OmzetTrenChart({ className = '' }: { className?: string }) {
         </div>
       </div>
 
-      <div className="mb-1 flex items-center gap-2 text-xs text-muted">
-        <span className="inline-block h-2.5 w-2.5 rounded-full bg-brand" />Omzet harian
+      <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        <span className="font-bold" style={{ color: '#22c55e' }}>▲ naik</span>
+        <span className="font-bold" style={{ color: '#ef4444' }}>▼ turun</span>
+        <span className="text-muted">vs hari sebelumnya</span>
         <span>· total periode <b className="num text-ink">{rp(total)}</b></span>
         <span className="ml-auto hidden sm:block">Arahkan ke grafik untuk lihat angka</span>
       </div>
@@ -103,24 +105,35 @@ export function OmzetTrenChart({ className = '' }: { className?: string }) {
       <div ref={ref} className="relative">
         {q.isLoading ? <div className="h-[240px] animate-pulse rounded-lg bg-sunk" /> : !series.length ? <div className="flex h-[240px] items-center justify-center text-sm text-muted">Belum ada data pada rentang ini.</div> : (
           <svg width="100%" height={H} viewBox={`0 0 ${w} ${H}`} onMouseMove={onMove} onMouseLeave={() => setHi(null)} style={{ display: 'block', touchAction: 'none' }}>
-            <defs><linearGradient id="omztren" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f1621f" stopOpacity="0.28" /><stop offset="1" stopColor="#f1621f" stopOpacity="0" /></linearGradient></defs>
             {grids.map((g, i) => <g key={i}><line x1={PL} y1={Y(g)} x2={w - PR} y2={Y(g)} stroke="#8a97a6" strokeOpacity="0.18" /><text x={PL - 8} y={Y(g) + 4} fill="#8a97a6" fontSize="11" textAnchor="end">{axis(g)}</text></g>)}
-            <path d={areaPath} fill="url(#omztren)" />
-            <path d={linePath} fill="none" stroke="#f1621f" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-            {n <= 40 && pts.map((p, i) => series[i].omzet > 0 ? <circle key={i} cx={p[0]} cy={p[1]} r="3" fill="#f1621f" /> : null)}
+            {/* area + garis per segmen, warnanya ikut naik (hijau) / turun (merah) */}
+            {series.map((p, i) => { if (i === 0) return null; const c = colOf(i); const x1 = X(i - 1), y1 = Y(series[i - 1].omzet), x2 = X(i), y2 = Y(p.omzet); return (
+              <g key={i}>
+                <path d={`M${x1.toFixed(1)} ${by.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} L${x2.toFixed(1)} ${by.toFixed(1)} Z`} fill={c} opacity="0.12" />
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c} strokeWidth="2.5" strokeLinecap="round" />
+              </g>
+            ); })}
+            {/* penanda ▲/▼ per titik */}
+            {n <= 40 && series.map((p, i) => { const cx = X(i), cy = Y(p.omzet); if (i === 0) return <circle key={i} cx={cx} cy={cy} r="3.2" fill={FLAT} stroke="#fff" strokeWidth="1" />; const up = p.omzet >= series[i - 1].omzet; const c = up ? UP : DOWN; const pts = up ? `${cx},${(cy - 5).toFixed(1)} ${(cx - 4.5).toFixed(1)},${(cy + 3).toFixed(1)} ${(cx + 4.5).toFixed(1)},${(cy + 3).toFixed(1)}` : `${cx},${(cy + 5).toFixed(1)} ${(cx - 4.5).toFixed(1)},${(cy - 3).toFixed(1)} ${(cx + 4.5).toFixed(1)},${(cy - 3).toFixed(1)}`; return <polygon key={i} points={pts} fill={c} stroke="#fff" strokeWidth="1" />; })}
             {tickIdx.map((i) => <text key={i} x={X(i)} y={H - 7} fill="#8a97a6" fontSize="11" textAnchor="middle">{n > 45 ? `${series[i].tanggal.slice(8, 10)}/${series[i].tanggal.slice(5, 7)}` : Number(series[i].tanggal.slice(8, 10))}</text>)}
             {hi != null && series[hi] && <>
-              <line x1={X(hi)} y1={PT} x2={X(hi)} y2={H - PB} stroke="#f1621f" strokeOpacity="0.4" strokeDasharray="3 3" />
-              <circle cx={X(hi)} cy={Y(series[hi].omzet)} r="5" fill="#f1621f" stroke="#fff" strokeWidth="2" />
+              <line x1={X(hi)} y1={PT} x2={X(hi)} y2={H - PB} stroke={colOf(hi)} strokeOpacity="0.5" strokeDasharray="3 3" />
+              <circle cx={X(hi)} cy={Y(series[hi].omzet)} r="5" fill={colOf(hi)} stroke="#fff" strokeWidth="2" />
             </>}
           </svg>
         )}
-        {hi != null && series[hi] && (
-          <div className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs shadow-lg" style={{ left: `${(X(hi) / w) * 100}%`, top: Y(series[hi].omzet) - 52 }}>
-            <div className="font-semibold">{tglShort(series[hi].tanggal)}</div>
-            <div className="num text-brand">{rp(series[hi].omzet)}</div>
-          </div>
-        )}
+        {hi != null && series[hi] && (() => {
+          const ch = hi > 0 ? series[hi].omzet - series[hi - 1].omzet : null;
+          const pct = hi > 0 && series[hi - 1].omzet > 0 ? Math.round((ch! / series[hi - 1].omzet) * 100) : null;
+          const up = (ch ?? 0) >= 0;
+          return (
+            <div className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs shadow-lg" style={{ left: `${(X(hi) / w) * 100}%`, top: Y(series[hi].omzet) - 70 }}>
+              <div className="font-semibold">{tglShort(series[hi].tanggal)}</div>
+              <div className="num font-bold">{rp(series[hi].omzet)}</div>
+              {ch != null && <div className="num" style={{ color: up ? '#22c55e' : '#ef4444' }}>{up ? '▲' : '▼'} {rp(Math.abs(ch))}{pct != null ? ` (${Math.abs(pct)}%)` : ''}</div>}
+            </div>
+          );
+        })()}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-3">
