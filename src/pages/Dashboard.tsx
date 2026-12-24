@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, Boxes, Target, MonitorSmartphone, Package, Users, Receipt, Wallet, HandCoins, ShoppingCart } from 'lucide-react';
 import { TrendBars } from '@/components/TrendBars';
+import { OmzetTrenChart } from '@/components/OmzetTrenChart';
 import { DashboardMaster } from '@/components/DashboardMaster';
 import { PageHeader } from '@/components/ui/Field';
 import { api } from '@/lib/api';
@@ -275,6 +276,7 @@ function TrxPanel({ t }: { t: Trx }) {
         <h2 className="mb-3 text-sm font-bold">14 hari terakhir</h2>
         <TrendBars data={t.tren} />
       </section>
+      <OmzetTrenChart />
     </div>
   );
 }

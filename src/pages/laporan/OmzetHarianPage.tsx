@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ErrorBox, PageHeader } from '@/components/ui/Field';
 import { exportBook } from '@/components/table/exportXlsx';
+import { OmzetTrenChart } from '@/components/OmzetTrenChart';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/auth/AuthContext';
 import { api } from '@/lib/api';
@@ -103,6 +104,8 @@ export function OmzetHarianPage() {
           {can('laporan', 'ekspor') && <button className="btn btn-excel" onClick={doExport} disabled={!g}><Download size={16} />Excel</button>}
         </div>} />
       <ErrorBox error={q.error} />
+
+      <OmzetTrenChart className="mb-4" />
 
       {g && (
         <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">

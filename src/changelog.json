@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.47",
+    "tanggal": "2026-12-24",
+    "catatan": [
+      "Grafik baru \"Pergerakan Omzet\" (garis) di Dashboard (bawah 14 hari terakhir) dan di atas halaman Omzet Harian. Default Bulan ini, berdasarkan tanggal nota dibuat.",
+      "Rentang bisa dipilih: 7 hari, 30 hari, Bulan ini, Bulan lalu, 90 hari, atau Custom (pilih tanggal). Dilengkapi ringkasan total, rata-rata/hari, hari tertinggi, dan perbandingan vs periode sebelumnya."
+    ]
+  },
+  {
     "version": "1.3.46",
     "tanggal": "2026-12-23",
     "catatan": [
